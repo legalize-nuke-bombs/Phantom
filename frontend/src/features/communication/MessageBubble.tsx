@@ -147,13 +147,13 @@ export default function MessageBubble({
   return (
     <div className="flex gap-2.5">
       {showHeader ? (
-        <Link to={`/u/${message.user.id}`} className="relative mt-0.5 shrink-0">
+        <Link to={`/u/${message.user.id}`} className="relative mt-0.5 shrink-0 self-start">
           <RankBadge level={level} size={AVATAR} />
           {online !== undefined ? (
             <span
               aria-label={online ? 'в сети' : 'не в сети'}
               className={clsx(
-                'absolute -bottom-px -right-px size-2.5 rounded-full ring-2 ring-panel',
+                'absolute bottom-0 right-0 size-3 rounded-full ring-2 ring-panel',
                 online ? 'bg-win' : 'bg-muted',
               )}
             />
@@ -196,7 +196,7 @@ export default function MessageBubble({
               ) : (
                 <div
                   className={clsx(
-                    'rounded-2xl px-3 py-2',
+                    'w-fit max-w-full rounded-2xl px-3 py-2',
                     own ? 'bg-ton-deep/15 text-fg' : 'bg-panel-2 text-fg',
                   )}
                 >
@@ -285,7 +285,7 @@ function MessageMeta({
   receipt?: boolean;
 }) {
   return (
-    <span className="mt-0.5 flex items-center gap-1.5 text-[10px] leading-none text-muted">
+    <span className="mt-0.5 flex items-center justify-end gap-1.5 text-[10px] leading-none text-muted">
       <span>{formatTime(timestamp, 'time')}</span>
       {showViews ? (
         <span className="inline-flex items-center gap-0.5">
