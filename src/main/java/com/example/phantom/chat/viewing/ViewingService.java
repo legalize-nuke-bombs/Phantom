@@ -122,21 +122,16 @@ public class ViewingService {
         if (user == null) {
             return;
         }
-        markViewed(user, message, message.getChat().getTopic());
-    }
-
-    private boolean markViewed(User user, Message message, Topic topic) {
         try {
             Viewing viewing = new Viewing();
             viewing.setUser(user);
             viewing.setMessage(message);
             viewing.setTimestamp(Instant.now().getEpochSecond());
             viewing = viewingRepository.save(viewing);
-            notificationPublishService.createTopicNotification(topic, NotificationType.VIEWING, new ViewingRepresentation(viewing));
-            return true;
+            notificationPublishService.createTopicNotification(message.getChat().getTopic(), NotificationType.VIEWING, new ViewingRepresentation(viewing));
         }
-        catch (DataIntegrityViolationException e) {
-            return false;
+        catch (DataIntegrityViolationException ignored) {
+
         }
     }
 }
