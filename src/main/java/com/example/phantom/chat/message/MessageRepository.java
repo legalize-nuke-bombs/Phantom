@@ -19,4 +19,10 @@ public interface MessageRepository extends JpaRepository<Message, Long> {
         GROUP BY m.attachment.id
     """)
     List<Object[]> countByFileIds(@Param("fileIds") List<UUID> fileIds);
+
+    @Query("SELECT m FROM Message m WHERE m.id in ?1")
+    List<Message> findByIds(List<Long> ids);
+
+    @Query("SELECT m FROM Message m WHERE m.chat.id = ?1 AND m.id IN ?2")
+    List<Message> findByChatIdAndIds(UUID chatId, List<Long> ids);
 }
