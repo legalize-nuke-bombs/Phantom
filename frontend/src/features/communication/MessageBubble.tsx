@@ -15,7 +15,7 @@
 import { useRef, useState } from 'react';
 import type { PointerEvent as ReactPointerEvent } from 'react';
 import { Link } from 'react-router-dom';
-import { Eye } from 'lucide-react';
+import { Check, CheckCheck, Eye } from 'lucide-react';
 import clsx from 'clsx';
 
 import { errorMessage } from '@/shared/api/errors';
@@ -46,6 +46,7 @@ export default function MessageBubble({
   showHeader,
   showViews,
   online,
+  receipt,
 }: {
   message: ChatMessage;
   chatId: string;
@@ -58,6 +59,9 @@ export default function MessageBubble({
   showViews: boolean;
   // Author's presence: green dot on the avatar (undefined → no dot).
   online?: boolean;
+  // P2 read-receipt: for MY own messages in a 1:1 chat, ✓ (delivered) / ✓✓ (read by the other
+  // side, i.e. their view exists). undefined/false → no receipt.
+  receipt?: boolean;
 }) {
   const del = useDeleteMessage(chatId);
   const postReaction = usePostReaction(chatId);
@@ -187,7 +191,7 @@ export default function MessageBubble({
                       <AnimatedEmoji key={`${e}-${i}`} emoji={e} size={emojiCount === 1 ? 80 : 48} />
                     ))}
                   </div>
-                  <MessageMeta timestamp={message.timestamp} views={message.views} showViews={showViews} />
+                  <MessageMeta timestamp={message.timestamp} views={message.views} showViews={showViews} receipt={receipt} />
                 </div>
               ) : (
                 <div
@@ -197,7 +201,7 @@ export default function MessageBubble({
                   )}
                 >
                   <MessageMarkdown content={message.content} />
-                  <MessageMeta timestamp={message.timestamp} views={message.views} showViews={showViews} />
+                  <MessageMeta timestamp={message.timestamp} views={message.views} showViews={showViews} receipt={receipt} />
                 </div>
               )
             ) : null}
@@ -226,7 +230,8 @@ export default function MessageBubble({
           </div>
         </div>
 
-        {/* Reaction chips — aggregate counts under the bubble; tap toggles my reaction. */}
+        {/* Reaction chips — animated emoji + count pill, Telegram-style. Tap toggles mine
+            (the one I picked gets the accent fill). */}
         {message.reactions.length > 0 ? (
           <div className="mt-1 flex flex-wrap gap-1 px-1">
             {message.reactions.map((r) => (
@@ -236,14 +241,14 @@ export default function MessageBubble({
                 onClick={canReact ? () => handleReact(r.reaction) : undefined}
                 disabled={!canReact}
                 className={clsx(
-                  'flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs transition-colors',
+                  'flex items-center gap-1 rounded-full py-0.5 pl-1 pr-2 text-xs font-medium transition-colors',
                   message.myReaction === r.reaction
-                    ? 'border-ton bg-ton/15 text-fg'
-                    : 'border-edge bg-panel-2 text-muted hover:text-fg',
+                    ? 'bg-ton/20 text-ton'
+                    : 'bg-panel-2 text-muted hover:bg-panel',
                   !canReact && 'cursor-default',
                 )}
               >
-                <span className="text-sm leading-none">{r.reaction}</span>
+                <AnimatedEmoji emoji={r.reaction} size={16} />
                 <span className="tabular-nums">{r.count}</span>
               </button>
             ))}
@@ -272,10 +277,12 @@ function MessageMeta({
   timestamp,
   views,
   showViews,
+  receipt,
 }: {
   timestamp: number;
   views: number;
   showViews: boolean;
+  receipt?: boolean;
 }) {
   return (
     <span className="mt-0.5 flex items-center gap-1.5 text-[10px] leading-none text-muted">
@@ -285,6 +292,14 @@ function MessageMeta({
           <Eye size={11} strokeWidth={2} />
           {views}
         </span>
+      ) : null}
+      {receipt ? (
+        // views counts the author's own auto-view as 1; ≥2 means the other side has read it.
+        views >= 2 ? (
+          <CheckCheck size={13} strokeWidth={2} className="text-ton" aria-label="прочитано" />
+        ) : (
+          <Check size={13} strokeWidth={2} aria-label="доставлено" />
+        )
       ) : null}
     </span>
   );

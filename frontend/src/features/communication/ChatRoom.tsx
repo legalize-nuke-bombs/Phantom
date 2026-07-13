@@ -224,6 +224,7 @@ export default function ChatRoom({ chatId }: { chatId: string }) {
                   showHeader={runStart}
                   showViews={chat?.type === 'GROUP'}
                   online={presence.by.get(m.user.id)?.online}
+                  receipt={chat?.type === 'P2' && m.user.id === user?.id}
                 />
               </li>
             ))}

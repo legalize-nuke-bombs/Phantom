@@ -1,27 +1,30 @@
 // The per-message actions popover (Telegram-style). Lives next to MessageBubble; the bubble
 // owns *when* it opens (right-click, long-press) and *what* the actions do (the reaction +
-// delete mutations) — this file owns the chrome: a horizontal bar of big ANIMATED reaction
-// emoji on top (when the user may react) and a small "Удалить → Точно удалить?" menu below
-// (when the user may delete).
+// delete mutations) — this file owns the chrome: a scrollable grid of reaction emoji on top
+// (when the user may react) and a small "Удалить → Точно удалить?" menu below (when allowed).
 //
 // Positioning, two axes:
-//  - vertical: opens above the bubble by default, but flips below when there isn't room above
-//    (measured against the viewport after mount) — so a message near the top edge isn't clipped.
-//  - horizontal: always grows to the RIGHT (`left-0`) into the chat column, never leftward under
-//    the sidebar. The bar scrolls horizontally if it ever overflows a narrow viewport.
+//  - vertical: opens above the bubble by default, flips below when there's no room above
+//    (measured ONCE on mount against the viewport) — a message near the top edge isn't clipped.
+//  - horizontal: grows to the RIGHT (`left-0`) into the chat column, never under the sidebar.
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Trash2 } from 'lucide-react';
 import clsx from 'clsx';
 
-import { AnimatedEmoji } from './AnimatedEmoji';
-
 /** Which side of the bubble the popover opens toward (a hint; it flips if there's no room). */
 export type MenuAnchor = { side: 'top' | 'bottom' };
 
-/** The reaction palette — popular / expressive picks, each exactly 2 UTF-16 units (backend caps
- *  reaction at @Size(min=2,max=2)). Rendered as animated Noto emoji. */
-export const REACTION_EMOJIS = ['❤️', '🔥', '😂', '🥰', '👍', '😮', '🎉', '😭'] as const;
+/** Reaction palette — a broad, current set. Every emoji is a single grapheme of exactly 2
+ *  UTF-16 units (backend caps reaction at @Size(min=2,max=2)); no ZWJ/skin-tone sequences. */
+export const REACTION_EMOJIS = [
+  '👍', '❤️', '🔥', '🥰', '😂', '😮', '😢', '👏',
+  '🎉', '💯', '🤯', '😍', '😎', '🤩', '🥳', '😭',
+  '😅', '😊', '🙏', '🤔', '😐', '😴', '🤗', '🤭',
+  '🙄', '😏', '😬', '😳', '🥺', '😤', '😡', '🤬',
+  '💀', '👻', '🤡', '💩', '🙈', '🙉', '🙊', '👀',
+  '💪', '💥', '🎊', '🏆', '💔', '💘', '😘', '🤪',
+] as const;
 
 // Gap from the viewport edge kept when deciding whether the popover fits on a side.
 const EDGE_GAP = 12;
@@ -83,7 +86,6 @@ export default function MessageActionsMenu({
           e.preventDefault();
           onClose();
         }}
-        onTouchMove={onClose}
         onWheel={onClose}
       />
 
@@ -98,7 +100,12 @@ export default function MessageActionsMenu({
         )}
       >
         {canReact ? (
-          <div className="flex max-w-[calc(100vw-5rem)] items-center gap-0.5 overflow-x-auto rounded-full border border-edge bg-panel px-1.5 py-1 shadow-xl">
+          <div
+            // Its own scroll area (touch too): dismissing the menu on outer scroll shouldn't
+            // stop the emoji grid from scrolling. stopPropagation keeps wheel/touch inside it.
+            onWheel={(e) => e.stopPropagation()}
+            className="grid max-h-[13.5rem] w-[19rem] max-w-[calc(100vw-4rem)] grid-cols-8 gap-0.5 overflow-y-auto overscroll-contain rounded-2xl border border-edge bg-panel p-1.5 shadow-xl"
+          >
             {REACTION_EMOJIS.map((emoji) => (
               <button
                 key={emoji}
@@ -107,11 +114,11 @@ export default function MessageActionsMenu({
                 aria-label={`Реакция ${emoji}`}
                 onClick={() => onReact(emoji)}
                 className={clsx(
-                  'grid size-10 shrink-0 place-items-center rounded-full transition-transform duration-150 hover:scale-125 focus:outline-none focus-visible:scale-125',
+                  'grid size-9 place-items-center rounded-lg text-2xl leading-none transition-transform duration-150 hover:scale-125 focus:outline-none focus-visible:scale-125',
                   myReaction === emoji && 'bg-ton/20',
                 )}
               >
-                <AnimatedEmoji emoji={emoji} size={30} />
+                {emoji}
               </button>
             ))}
           </div>
