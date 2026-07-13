@@ -16,6 +16,7 @@ import { errorMessage } from '@/shared/api/errors';
 import { reconcileChatBadges, useUnreadCount } from '@/shared/realtime/badges';
 import { GLOBAL_CHAT_ID } from '@/shared/chat/useChat';
 import { levelFor, useExperienceBatch } from '@/shared/lib/experience';
+import { usePresence } from '@/shared/presence/usePresence';
 import { FeatureLock, useFeatureGate } from '@/shared/lib/levelFeatures';
 import { participants } from '@/shared/lib/plural';
 import { useMyBan } from '@/shared/chat/ban';
@@ -42,10 +43,25 @@ function RowBadge({ chatId }: { chatId: string }) {
   );
 }
 
-/** Avatar for a row: the other user's RankBadge for a P2, a glyph for group / favourites. */
-function RowAvatar({ chat, level }: { chat: Chat; level: ReturnType<typeof levelFor> }) {
+/** Avatar for a row: the other user's RankBadge for a P2, a glyph for group / favourites.
+ *  For a P2 it also carries the interlocutor's online dot — knowing at a glance who's around
+ *  is half the point of a chat list. */
+function RowAvatar({ chat, level, online }: { chat: Chat; level: ReturnType<typeof levelFor>; online?: boolean }) {
   if (chat.type === 'P2') {
-    return <RankBadge level={level} size={44} className="shrink-0" />;
+    return (
+      <span className="relative shrink-0">
+        <RankBadge level={level} size={44} />
+        {online !== undefined ? (
+          <span
+            aria-label={online ? 'в сети' : 'не в сети'}
+            className={clsx(
+              'absolute bottom-0 right-0 size-3 rounded-full ring-2 ring-panel',
+              online ? 'bg-win' : 'bg-muted',
+            )}
+          />
+        ) : null}
+      </span>
+    );
   }
   return (
     <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full border border-edge bg-panel-2 text-ice">
@@ -55,7 +71,7 @@ function RowAvatar({ chat, level }: { chat: Chat; level: ReturnType<typeof level
 }
 
 /** One chat row — avatar, title, a kind/member-count subline, unread badge. */
-function ChatRow({ chat, myId, level }: { chat: Chat; myId: number; level: ReturnType<typeof levelFor> }) {
+function ChatRow({ chat, myId, level, online }: { chat: Chat; myId: number; level: ReturnType<typeof levelFor>; online?: boolean }) {
   const navigate = useNavigate();
 
   const subline =
@@ -74,7 +90,7 @@ function ChatRow({ chat, myId, level }: { chat: Chat; myId: number; level: Retur
         'hover:bg-panel-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-ton',
       )}
     >
-      <RowAvatar chat={chat} level={level} />
+      <RowAvatar chat={chat} level={level} online={online} />
       <div className="min-w-0 flex-1">
         <p className="truncate text-sm font-medium text-fg">{chatTitle(chat, myId)}</p>
         <p className="truncate text-xs text-muted">{subline}</p>
@@ -95,13 +111,17 @@ function ChatList({ chats, myId }: { chats: Chat[]; myId: number }) {
     .map((c) => (c.type === 'P2' ? otherMembers(c, myId)[0]?.user.id : undefined))
     .filter((id): id is number => id != null);
   const exp = useExperienceBatch(otherIds);
+  // Same batching for presence: one request for every interlocutor, polled, so each P2 row
+  // shows a live online dot without a query per row.
+  const presence = usePresence(otherIds);
 
   return (
     <div className="flex flex-col p-1.5">
       {chats.map((chat) => {
         const otherId = chat.type === 'P2' ? otherMembers(chat, myId)[0]?.user.id : undefined;
         const level = otherId != null ? levelFor(exp.data, otherId) : null;
-        return <ChatRow key={chat.id} chat={chat} myId={myId} level={level} />;
+        const online = otherId != null ? presence.by.get(otherId)?.online : undefined;
+        return <ChatRow key={chat.id} chat={chat} myId={myId} level={level} online={online} />;
       })}
     </div>
   );
