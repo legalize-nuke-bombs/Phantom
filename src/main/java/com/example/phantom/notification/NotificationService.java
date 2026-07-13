@@ -2,6 +2,7 @@ package com.example.phantom.notification;
 
 import com.example.phantom.exception.ApiException;
 import com.example.phantom.exception.ErrorCode;
+import com.example.phantom.topic.TopicAccessService;
 import com.example.phantom.topic.TopicService;
 import com.example.phantom.ratelimit.RateLimitAction;
 import com.example.phantom.ratelimit.RateLimitService;
@@ -14,6 +15,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
+import java.util.Objects;
 
 @Service
 @Slf4j
@@ -21,13 +23,15 @@ public class NotificationService {
 
     private final UserRepository userRepository;
     private final TopicService topicService;
+    private final TopicAccessService topicAccessService;
     private final NotificationRepository notificationRepository;
     private final ReadNotificationRepository readNotificationRepository;
     private final RateLimitService rateLimitService;
 
-    public NotificationService(UserRepository userRepository, TopicService topicService, NotificationRepository notificationRepository, ReadNotificationRepository readNotificationRepository, RateLimitService rateLimitService) {
+    public NotificationService(UserRepository userRepository, TopicService topicService, TopicAccessService topicAccessService, NotificationRepository notificationRepository, ReadNotificationRepository readNotificationRepository, RateLimitService rateLimitService) {
         this.userRepository = userRepository;
         this.topicService = topicService;
+        this.topicAccessService = topicAccessService;
         this.notificationRepository = notificationRepository;
         this.readNotificationRepository = readNotificationRepository;
         this.rateLimitService = rateLimitService;
@@ -60,21 +64,44 @@ public class NotificationService {
 
         List<Notification> notifications = notificationRepository.findAllById(ids);
 
-        long skipped = 0, ok = 0;
+        long forbidden = 0, alreadyMarked = 0, marked = 0;
         for (Notification notification : notifications) {
+            boolean ok = true;
+            switch (notification.getDestinationType()) {
+                case USER -> {
+                    if (!Objects.equals(notification.getDestinationUser().getId(), user.getId())) {
+                        ok = false;
+                    }
+                }
+                case TOPIC -> {
+                    if (!topicAccessService.canReadTopic(user.getId(), notification.getDestinationTopic().getId())) {
+                        ok = false;
+                    }
+                }
+                default -> {
+                    log.warn("unexpected notification type {}", notification.getType());
+                    ok = false;
+                }
+            }
+
+            if (!ok) {
+                forbidden++;
+                continue;
+            }
+
             try {
                 ReadNotification readNotification = new ReadNotification();
                 readNotification.setNotification(notification);
                 readNotification.setUser(user);
                 readNotificationRepository.save(readNotification);
-                ok++;
+                marked++;
             }
             catch (DataIntegrityViolationException e) {
-                skipped++;
+                alreadyMarked++;
             }
         }
 
-        log.info("user {} requested to mark {} notifications as read, skipped {}, marked {}", userId, notifications.size(), skipped, ok);
+        log.info("user {} requested to mark {} notifications as read, marked {} alreadyMarked {} forbidden {}", userId, notifications.size(), marked, alreadyMarked, forbidden);
         return null;
     }
 }
