@@ -9,6 +9,8 @@ import com.example.phantom.crypto.CryptoWallet;
 import com.example.phantom.crypto.CryptoWalletRepository;
 import com.example.phantom.experience.Experience;
 import com.example.phantom.experience.ExperienceRepository;
+import com.example.phantom.presence.Presence;
+import com.example.phantom.presence.PresenceRepository;
 import com.example.phantom.notification.NotificationPublishService;
 import com.example.phantom.notification.NotificationType;
 import com.example.phantom.captcha.CaptchaService;
@@ -44,6 +46,7 @@ public class AuthService {
     private final RefStorageRepository refStorageRepository;
     private final RefMemberRepository refMemberRepository;
     private final DiskUsageRepository diskUsageRepository;
+    private final PresenceRepository presenceRepository;
 
     private final JwtTokenProvider jwtTokenProvider;
     private final PasswordEncoder passwordEncoder;
@@ -54,7 +57,7 @@ public class AuthService {
     private final NotificationPublishService notificationPublishService;
     private final CaptchaService captchaService;
 
-    public AuthService(UserRepository userRepository, WalletRepository walletRepository, ExperienceRepository experienceRepository, CryptoWalletRepository cryptoWalletRepository, RefStorageRepository refStorageRepository, RefMemberRepository refMemberRepository, DiskUsageRepository diskUsageRepository, JwtTokenProvider jwtTokenProvider, PasswordEncoder passwordEncoder, PasswordValidationService passwordValidationService, OwnerAccessService ownerAccessService, RecoveryKeyService recoveryKeyService, CoinProviderRegistry coinProviderRegistry, NotificationPublishService notificationPublishService, CaptchaService captchaService) {
+    public AuthService(UserRepository userRepository, WalletRepository walletRepository, ExperienceRepository experienceRepository, CryptoWalletRepository cryptoWalletRepository, RefStorageRepository refStorageRepository, RefMemberRepository refMemberRepository, DiskUsageRepository diskUsageRepository, PresenceRepository presenceRepository, JwtTokenProvider jwtTokenProvider, PasswordEncoder passwordEncoder, PasswordValidationService passwordValidationService, OwnerAccessService ownerAccessService, RecoveryKeyService recoveryKeyService, CoinProviderRegistry coinProviderRegistry, NotificationPublishService notificationPublishService, CaptchaService captchaService) {
         this.userRepository = userRepository;
         this.walletRepository = walletRepository;
         this.experienceRepository = experienceRepository;
@@ -62,6 +65,7 @@ public class AuthService {
         this.refStorageRepository = refStorageRepository;
         this.refMemberRepository = refMemberRepository;
         this.diskUsageRepository = diskUsageRepository;
+        this.presenceRepository = presenceRepository;
 
         this.jwtTokenProvider = jwtTokenProvider;
         this.passwordEncoder = passwordEncoder;
@@ -126,6 +130,10 @@ public class AuthService {
         experience.setUser(user);
         experience.setAmountCached(0L);
         experienceRepository.save(experience);
+
+        Presence presence = new Presence();
+        presence.setUser(user);
+        presenceRepository.save(presence);
 
         RefStorage refStorage = new RefStorage();
         refStorage.setUser(user);
