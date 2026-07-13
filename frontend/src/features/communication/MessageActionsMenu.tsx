@@ -17,15 +17,18 @@ import { AnimatedEmoji } from './AnimatedEmoji';
 /** Which side of the bubble the popover opens toward (a hint; it flips if there's no room). */
 export type MenuAnchor = { side: 'top' | 'bottom' };
 
-/** Reaction palette — a broad, current set. Every emoji is a single grapheme of exactly 2
- *  UTF-16 units (backend caps reaction at @Size(min=2,max=2)); no ZWJ/skin-tone sequences. */
+/** Reaction palette — Telegram's reaction set, same order. Every entry is a single grapheme of
+ *  exactly 2 UTF-16 units (backend caps reaction at @Size(min=2,max=2)): astral emoji, or a BMP
+ *  symbol + VS16 (❤️/⚡️). Telegram's few ZWJ reactions (❤️‍🔥, 🤷‍♂️…) are swapped for their plain
+ *  2-unit forms — the animation library may not have the composite, and the vibe carries anyway. */
 export const REACTION_EMOJIS = [
-  '👍', '❤️', '🔥', '🥰', '😂', '😮', '😢', '👏',
-  '🎉', '💯', '🤯', '😍', '😎', '🤩', '🥳', '😭',
-  '😅', '😊', '🙏', '🤔', '😐', '😴', '🤗', '🤭',
-  '🙄', '😏', '😬', '😳', '🥺', '😤', '😡', '🤬',
-  '💀', '👻', '🤡', '💩', '🙈', '🙉', '🙊', '👀',
-  '💪', '💥', '🎊', '🏆', '💔', '💘', '😘', '🤪',
+  '👍', '👎', '❤️', '🔥', '🥰', '👏', '😁', '🤔',
+  '🤯', '😱', '🤬', '😢', '🎉', '🤩', '🤮', '💩',
+  '🙏', '👌', '🤡', '🥱', '🥴', '😍', '🐳', '🌚',
+  '💯', '🤣', '⚡️', '🍌', '🏆', '💔', '🤨', '😐',
+  '🍓', '🍾', '💋', '🖕', '😈', '😴', '😭', '🤓',
+  '👻', '👀', '🎃', '🙈', '😇', '🤝', '🫡', '😡',
+  '🎄', '🤪', '🗿', '💘', '🦄', '😘', '💊', '😎',
 ] as const;
 
 // Gap from the viewport edge kept when deciding whether the popover fits on a side.
@@ -106,7 +109,7 @@ export default function MessageActionsMenu({
             // Its own scroll area (touch too): dismissing the menu on outer scroll shouldn't
             // stop the emoji grid from scrolling. stopPropagation keeps wheel/touch inside it.
             onWheel={(e) => e.stopPropagation()}
-            className="grid max-h-[17.5rem] w-[19rem] max-w-[calc(100vw-4rem)] grid-cols-8 gap-0.5 overflow-y-auto overscroll-contain rounded-2xl border border-edge bg-panel p-1.5 shadow-xl"
+            className="grid max-h-[19.5rem] w-[19rem] max-w-[calc(100vw-4rem)] grid-cols-8 gap-0.5 overflow-y-auto overscroll-contain rounded-2xl border border-edge bg-panel p-1.5 shadow-xl"
           >
             {REACTION_EMOJIS.map((emoji) => (
               <button
