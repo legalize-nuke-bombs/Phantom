@@ -191,6 +191,7 @@ export default function MessageBubble({
                       <AnimatedEmoji key={`${e}-${i}`} emoji={e} size={emojiCount === 1 ? 80 : 48} />
                     ))}
                   </div>
+                  <ReactionBar reactions={message.reactions} myReaction={message.myReaction} canReact={canReact} onReact={handleReact} />
                   <MessageMeta timestamp={message.timestamp} views={message.views} showViews={showViews} receipt={receipt} />
                 </div>
               ) : (
@@ -201,6 +202,7 @@ export default function MessageBubble({
                   )}
                 >
                   <MessageMarkdown content={message.content} />
+                  <ReactionBar reactions={message.reactions} myReaction={message.myReaction} canReact={canReact} onReact={handleReact} />
                   <MessageMeta timestamp={message.timestamp} views={message.views} showViews={showViews} receipt={receipt} />
                 </div>
               )
@@ -213,6 +215,10 @@ export default function MessageBubble({
                   time={!hasText ? formatTime(message.timestamp, 'time') : undefined}
                 />
               </div>
+            ) : null}
+
+            {!hasText ? (
+              <ReactionBar reactions={message.reactions} myReaction={message.myReaction} canReact={canReact} onReact={handleReact} />
             ) : null}
 
             {open ? (
@@ -229,31 +235,6 @@ export default function MessageBubble({
             ) : null}
           </div>
         </div>
-
-        {/* Reaction chips — animated emoji + count pill, Telegram-style. Tap toggles mine
-            (the one I picked gets the accent fill). */}
-        {message.reactions.length > 0 ? (
-          <div className="mt-1 flex flex-wrap gap-1 px-1">
-            {message.reactions.map((r) => (
-              <button
-                key={r.reaction}
-                type="button"
-                onClick={canReact ? () => handleReact(r.reaction) : undefined}
-                disabled={!canReact}
-                className={clsx(
-                  'flex items-center gap-1 rounded-full py-0.5 pl-1 pr-2 text-xs font-medium transition-colors',
-                  message.myReaction === r.reaction
-                    ? 'bg-ton/20 text-ton'
-                    : 'bg-panel-2 text-muted hover:bg-panel',
-                  !canReact && 'cursor-default',
-                )}
-              >
-                <AnimatedEmoji emoji={r.reaction} size={16} />
-                <span className="tabular-nums">{r.count}</span>
-              </button>
-            ))}
-          </div>
-        ) : null}
 
         {reactionError ? (
           <span className="mt-0.5 px-1 text-[10px] text-lose">
@@ -302,5 +283,44 @@ function MessageMeta({
         )
       ) : null}
     </span>
+  );
+}
+
+/** Telegram-style reaction pills, rendered INSIDE the bubble at the bottom. The reaction I
+ *  picked gets a solid accent fill (unmistakably "on"); the rest stay faint. Tap toggles mine. */
+function ReactionBar({
+  reactions,
+  myReaction,
+  canReact,
+  onReact,
+}: {
+  reactions: ChatMessage['reactions'];
+  myReaction: string | null;
+  canReact: boolean;
+  onReact: (emoji: string) => void;
+}) {
+  if (reactions.length === 0) return null;
+  return (
+    <div className="mt-1.5 flex flex-wrap gap-1">
+      {reactions.map((r) => {
+        const mine = myReaction === r.reaction;
+        return (
+          <button
+            key={r.reaction}
+            type="button"
+            onClick={canReact ? () => onReact(r.reaction) : undefined}
+            disabled={!canReact}
+            className={clsx(
+              'flex items-center gap-1 rounded-full py-0.5 pl-1 pr-1.5 text-xs font-semibold tabular-nums transition-colors',
+              mine ? 'bg-ton text-white' : 'bg-white/10 text-fg hover:bg-white/20',
+              !canReact && 'cursor-default',
+            )}
+          >
+            <AnimatedEmoji emoji={r.reaction} size={16} />
+            <span>{r.count}</span>
+          </button>
+        );
+      })}
+    </div>
   );
 }
