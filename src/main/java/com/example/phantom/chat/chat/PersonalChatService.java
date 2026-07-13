@@ -123,11 +123,19 @@ public class PersonalChatService {
             }
         }
 
-        log.info("user {} created the chat", userId);
-        return new ChatRepresentation(
+        ChatRepresentation representation = new ChatRepresentation(
                 chatRepository.findById(id).orElseThrow(() -> new ApiException(ErrorCode.CHAT_NOT_FOUND)),
                 chatMembers.stream().map(TopicMemberRepresentation::new).toList()
         );
+
+        for (TopicMember member : chatMembers) {
+            if (!Objects.equals(member.getUser().getId(), userId)) {
+                notificationPublishService.createUserNotification(member.getUser(), NotificationType.NEW_CHAT, representation);
+            }
+        }
+
+        log.info("user {} created the chat", userId);
+        return representation;
     }
 
     public UUID buildFavoriteId(Long userId) {
