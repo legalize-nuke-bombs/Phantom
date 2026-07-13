@@ -23,7 +23,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
-import java.util.List;
 import java.util.UUID;
 
 @Service
@@ -50,13 +49,9 @@ public class ViewingService {
         this.topicAccessService = topicAccessService;
     }
 
-    public void viewBatch(Long userId, ViewBatchRequest request) {
-        User user = userRepository.findById(userId).orElseThrow(() -> new ApiException(ErrorCode.USER_NOT_FOUND));
-
+    @Transactional
+    public void readChat(Long userId, ReadChatRequest request) {
         UUID chatId = request.getChatId();
-        List<Long> messageIds = request.getMessageIds();
-
-        rateLimitService.startAction(userId, RateLimitAction.PAGINATION, messageIds.size());
 
         Chat chat = chatRepository.findById(chatId).orElseThrow(() -> new ApiException(ErrorCode.CHAT_NOT_FOUND));
         if (!topicAccessService.canReadTopic(userId, chat.getTopic().getId())) {
@@ -64,23 +59,13 @@ public class ViewingService {
         }
 
         if (chat.getTopic().getAllowAuthorized()) {
-            log.info("user {} viewBatch skipped for public chat {}", userId, chatId);
             return;
         }
 
-        List<Message> messages = messageRepository.findByChatIdAndIds(chatId, messageIds);
+        rateLimitService.startAction(userId, RateLimitAction.PAGINATION, 1);
 
-        long marked = 0, skipped = 0, notFound = messageIds.size() - messages.size();
-        for (Message message : messages) {
-            if (markViewed(user, message, chat.getTopic())) {
-                marked++;
-            }
-            else {
-                skipped++;
-            }
-        }
-
-        log.info("user {} requested to view {} messages in chat {}, marked {} skipped {} not found {}", userId, messageIds.size(), chatId, marked, skipped, notFound);
+        int inserted = viewingRepository.insertMissingViewings(chatId, userId, Instant.now().getEpochSecond());
+        log.info("user {} read chat {}: {} new views", userId, chatId, inserted);
     }
 
     @Transactional
