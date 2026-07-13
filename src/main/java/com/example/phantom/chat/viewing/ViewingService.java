@@ -62,8 +62,6 @@ public class ViewingService {
             return;
         }
 
-        rateLimitService.startAction(userId, RateLimitAction.PAGINATION, 1);
-
         int inserted = viewingRepository.insertMissingViewings(chatId, userId, Instant.now().getEpochSecond());
         log.info("user {} read chat {}: {} new views", userId, chatId, inserted);
     }
