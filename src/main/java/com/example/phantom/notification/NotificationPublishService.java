@@ -11,6 +11,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicLong;
 
 @Service
 @Slf4j
@@ -20,10 +21,13 @@ public class NotificationPublishService {
     private final SimpMessagingTemplate messagingTemplate;
     private final ObjectMapper objectMapper;
 
+    private final AtomicLong published;
+
     public NotificationPublishService(NotificationRepository notificationRepository, SimpMessagingTemplate messagingTemplate, ObjectMapper objectMapper) {
         this.notificationRepository = notificationRepository;
         this.messagingTemplate = messagingTemplate;
         this.objectMapper = objectMapper;
+        this.published = new AtomicLong(0);
     }
 
     @Transactional
@@ -64,9 +68,7 @@ public class NotificationPublishService {
             }
         }
         notificationRepository.saveAll(notifications);
-        if (!notifications.isEmpty()) {
-            log.info("published {} notifications", notifications.size());
-        }
+        published.addAndGet(notifications.size());
     }
 
     private void convertAndSend(Notification notification) {
@@ -75,5 +77,16 @@ public class NotificationPublishService {
             case TOPIC -> WsDestinations.topic(notification.getDestinationTopic().getId());
         };
         messagingTemplate.convertAndSend(destination, new NotificationRepresentation(notification));
+    }
+
+    @Scheduled(fixedDelay = 60 * 1000)
+    public void printStats() {
+        log.info("published {}", published);
+    }
+
+    @Scheduled(cron = "0 0 0 * * *")
+    public void cleanStats() {
+        log.info("cleaning stats");
+        published.set(0);
     }
 }
