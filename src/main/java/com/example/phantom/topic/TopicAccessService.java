@@ -11,6 +11,7 @@ import org.springframework.stereotype.Service;
 
 import java.time.Instant;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
 
@@ -24,7 +25,8 @@ public class TopicAccessService {
     private final long maxCache;
     private final long maxCacheDurationS;
     private volatile Instant cacheTimestamp;
-    private final Map<Long, Map<String, Boolean>> cache;
+    private final Map<Long, Set<String>> cache;
+    private final Object cacheLock = new Object();
 
     private final AtomicLong dbCallsGranted;
     private final AtomicLong dbCallsRejected;
@@ -61,50 +63,42 @@ public class TopicAccessService {
     }
 
     public boolean canReadTopic(Long userId, String destinationTopicId) {
-        Map<String, Boolean> topicCache = cache.get(userId);
-        if (topicCache != null) {
-            Boolean cached = topicCache.get(destinationTopicId);
-            if (cached != null) {
-                if (cached) {
-                    cacheUsesGranted.incrementAndGet();
-                    return true;
-                }
-                else {
-                    cacheUsesRejected.incrementAndGet();
-                    return false;
-                }
-            }
-        }
-
-        User user = userRepository.findById(userId).orElse(null);
-        if (user == null) {
-            dbCallsRejected.incrementAndGet();
-            return false;
-        }
-
-        boolean result = !topicRepository.findAccessibleTopicIds(
-                user.getRole().getChatModeratorAccess(),
-                user.getRole().getOwnerAccess(),
-                userId,
-                destinationTopicId,
-                null, null
-        ).isEmpty();
-
-        try {
-            cache.putIfAbsent(userId, new ConcurrentHashMap<>());
-            cache.get(userId).put(destinationTopicId, result);
-        }
-        catch (Exception e) {
-            log.warn("exception happened during cache upgrade user {} topic {}", userId, destinationTopicId, e);
-        }
-
-        if (result) {
-            dbCallsGranted.incrementAndGet();
+        Set<String> topicCache = cache.get(userId);
+        if (topicCache != null && topicCache.contains(destinationTopicId)) {
+            cacheUsesGranted.incrementAndGet();
             return true;
         }
 
-        dbCallsRejected.incrementAndGet();
-        return false;
+        synchronized (cacheLock) {
+            topicCache = cache.get(userId);
+            if (topicCache != null && topicCache.contains(destinationTopicId)) {
+                cacheUsesGranted.incrementAndGet();
+                return true;
+            }
+
+            User user = userRepository.findById(userId).orElse(null);
+            if (user == null) {
+                dbCallsRejected.incrementAndGet();
+                return false;
+            }
+
+            boolean result = !topicRepository.findAccessibleTopicIds(
+                    user.getRole().getChatModeratorAccess(),
+                    user.getRole().getOwnerAccess(),
+                    userId,
+                    destinationTopicId,
+                    null, null
+            ).isEmpty();
+
+            if (result) {
+                cache.computeIfAbsent(userId, k -> ConcurrentHashMap.newKeySet()).add(destinationTopicId);
+                dbCallsGranted.incrementAndGet();
+                return true;
+            }
+
+            dbCallsRejected.incrementAndGet();
+            return false;
+        }
     }
 
     @EventListener
@@ -112,22 +106,24 @@ public class TopicAccessService {
         String topicId = event.topicId();
         Long userId = event.userId();
 
-        Map<String, Boolean> topicCache = cache.get(userId);
-        if (topicCache != null) {
-            if (topicId == null) {
-                if (cache.remove(userId) == null) {
-                    log.info("revalidation user {}: no cached value to delete", userId);
+        synchronized (cacheLock) {
+            Set<String> topicCache = cache.get(userId);
+            if (topicCache != null) {
+                if (topicId == null) {
+                    if (cache.remove(userId) == null) {
+                        log.info("revalidation user {}: no cached value to delete", userId);
+                    }
+                    else {
+                        log.info("revalidation user {}: cached value deleted", userId);
+                    }
                 }
                 else {
-                    log.info("revalidation user {}: cached value deleted", userId);
-                }
-            }
-            else {
-                if (topicCache.remove(topicId) == null) {
-                    log.info("revalidation user {} topic {}: no cached value to delete", userId, topicId);
-                }
-                else {
-                    log.info("revalidation user {} topic {}: cached value deleted", userId, topicId);
+                    if (!topicCache.remove(topicId)) {
+                        log.info("revalidation user {} topic {}: no cached value to delete", userId, topicId);
+                    }
+                    else {
+                        log.info("revalidation user {} topic {}: cached value deleted", userId, topicId);
+                    }
                 }
             }
         }
