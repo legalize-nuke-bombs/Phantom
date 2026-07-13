@@ -144,12 +144,12 @@ public class TopicAccessService {
 
         long total = users + topics;
         if (total >= maxCache || now.getEpochSecond() - cacheTimestamp.getEpochSecond() >= maxCacheDurationS) {
-            log.info("users {} topics {} total {}. last cleaning {} now {} topicAccessMaxCacheDuration set as {}. topicAccessMaxCache set as {}. cache cleaned", users, topics, total, cacheTimestamp, now, maxCacheDurationS, maxCache);
+            log.info("users {} topics {}. last cleaning {} now {} topicAccessMaxCacheDuration set as {}. topicAccessMaxCache set as {}. cache cleaned", users, topics, cacheTimestamp, now, maxCacheDurationS, maxCache);
             cacheTimestamp = now;
             cache.clear();
         }
         else {
-            log.info("users {} topics {} total {}. last cleaning {} now {} topicAccessMaxCacheDuration set as {}. topicAccessMaxCache set as {}. no action required", users, topics, total, cacheTimestamp, now, maxCacheDurationS, maxCache);
+            log.info("users {} topics {}. last cleaning {} now {} topicAccessMaxCacheDuration set as {}. topicAccessMaxCache set as {}. no action required", users, topics, cacheTimestamp, now, maxCacheDurationS, maxCache);
         }
     }
 
