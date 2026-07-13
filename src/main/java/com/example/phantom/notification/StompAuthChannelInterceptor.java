@@ -22,13 +22,10 @@ public class StompAuthChannelInterceptor implements ChannelInterceptor {
 
     private final JwtTokenProvider jwtTokenProvider;
     private final TopicAccessService topicAccessService;
-    private final WebSocketSessionManager sessionManager;
 
-    public StompAuthChannelInterceptor(JwtTokenProvider jwtTokenProvider, TopicAccessService topicAccessService,
-                                       WebSocketSessionManager sessionManager) {
+    public StompAuthChannelInterceptor(JwtTokenProvider jwtTokenProvider, TopicAccessService topicAccessService) {
         this.jwtTokenProvider = jwtTokenProvider;
         this.topicAccessService = topicAccessService;
-        this.sessionManager = sessionManager;
     }
 
     @Override
@@ -38,32 +35,48 @@ public class StompAuthChannelInterceptor implements ChannelInterceptor {
             return message;
         }
 
-        if (StompCommand.CONNECT.equals(accessor.getCommand())) {
-            Long userId = resolveUserId(accessor.getFirstNativeHeader("Authorization"));
-            if (userId == null) {
-                log.info("rejected unauthorized connect attempt: userId is null");
-                throw new MessagingException("unauthorized");
-            }
-            accessor.setUser(new UsernamePasswordAuthenticationToken(userId, null, List.of()));
-            sessionManager.register(userId, accessor.getSessionId());
-            log.info("user {} connected successful", userId);
+        StompCommand command = accessor.getCommand();
+        if (command == null) {
+            return message;
         }
-        else if (StompCommand.SUBSCRIBE.equals(accessor.getCommand())) {
-            Long userId = currentUserId(accessor);
-            if (userId == null) {
-                log.info("rejected unauthorized subscribe attempt: userId is null");
-                throw new MessagingException("unauthorized");
+
+        switch (command) {
+            case CONNECT -> {
+                Long userId = resolveUserId(accessor.getFirstNativeHeader("Authorization"));
+                if (userId == null) {
+                    log.info("rejected unauthorized connect attempt: userId is null");
+                    throw new MessagingException("unauthorized");
+                }
+                accessor.setUser(new UsernamePasswordAuthenticationToken(userId, null, List.of()));
+                log.info("user {} connected successful", userId);
             }
-            String destination = accessor.getDestination();
-            if (destination == null || !topicAccessService.canReadWs(userId, destination)) {
-                log.info("rejected unauthorized subscribe attempt: user {} does not have permission to read destination {}", userId, destination);
-                return null; // not throwing exception to avoid killing websocket session
+            case SUBSCRIBE -> {
+                Long userId = currentUserId(accessor);
+                if (userId == null) {
+                    log.info("rejected unauthorized subscribe attempt: userId is null");
+                    throw new MessagingException("unauthorized");
+                }
+                String destination = accessor.getDestination();
+                if (destination == null || !topicAccessService.canReadWs(userId, destination)) {
+                    log.info("rejected unauthorized subscribe attempt: user {} does not have permission to read destination {}", userId, destination);
+                    return null;
+                }
+                log.info("subscribe successful: user {} destination {}", userId, destination);
             }
-            log.info("subscribe successful: user {} destination {}", userId, destination);
-        }
-        else if (StompCommand.SEND.equals(accessor.getCommand())) {
-            log.info("rejected client SEND: user {} -> {}", currentUserId(accessor), accessor.getDestination());
-            return null;
+            case SEND -> {
+                log.info("rejected client SEND: user {} -> {}", currentUserId(accessor), accessor.getDestination());
+                return null;
+            }
+            case MESSAGE -> {
+                String destination = accessor.getDestination();
+                Long userId = currentUserId(accessor);
+                if (userId != null && destination != null) {
+                    if (!topicAccessService.canReadWs(userId, destination)) {
+                        log.warn("rejected outbound message: user {} no longer has permission for {}", userId, destination);
+                        return null;
+                    }
+                }
+            }
         }
 
         return message;
