@@ -21,9 +21,6 @@ public interface ViewingRepository extends JpaRepository<Viewing, Long> {
     @Query("SELECT v.message.id, v.reaction FROM Viewing v WHERE v.message.id IN ?1 AND v.user.id = ?2 AND v.reaction IS NOT NULL")
     List<Object[]> findReactionsOfUser(List<Long> messageIds, Long userId);
 
-    // Bulk-mark every message in a chat as viewed by this user: one INSERT of the missing
-    // (message, user) rows. ON CONFLICT DO NOTHING keeps it idempotent under a concurrent
-    // reader. Native — Postgres upsert has no JPQL form.
     @Modifying
     @Query(value = """
             INSERT INTO viewings (message_id, user_id, timestamp)
