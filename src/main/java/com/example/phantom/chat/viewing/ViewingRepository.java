@@ -14,4 +14,7 @@ public interface ViewingRepository extends JpaRepository<Viewing, Long> {
 
     @Query("SELECT v.message.id, v.reaction, COUNT(v) FROM Viewing v WHERE v.message.id IN ?1 AND v.reaction IS NOT NULL GROUP BY v.message.id, v.reaction")
     List<Object[]> countReactionsByMessageIds(List<Long> messageIds);
+
+    @Query("SELECT v.message.id, v.reaction FROM Viewing v WHERE v.message.id IN ?1 AND v.user.id = ?2 AND v.reaction IS NOT NULL")
+    List<Object[]> findReactionsOfUser(List<Long> messageIds, Long userId);
 }

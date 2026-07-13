@@ -17,12 +17,13 @@ public class MessageRepresentation {
     private final FileRepresentation attachment;
     private final long views;
     private final List<ReactionCount> reactions;
+    private final String myReaction;
 
     public MessageRepresentation(Message message) {
-        this(message, 0, List.of());
+        this(message, 0, List.of(), null);
     }
 
-    public MessageRepresentation(Message message, long views, List<ReactionCount> reactions) {
+    public MessageRepresentation(Message message, long views, List<ReactionCount> reactions, String myReaction) {
         this.id = message.getId();
         this.chatId = message.getChat().getId();
         this.user = new UserShortRepresentation(message.getUser());
@@ -31,5 +32,6 @@ public class MessageRepresentation {
         this.attachment = message.getAttachment() != null ? new FileRepresentation(message.getAttachment()) : null;
         this.views = views;
         this.reactions = reactions;
+        this.myReaction = myReaction;
     }
 }
