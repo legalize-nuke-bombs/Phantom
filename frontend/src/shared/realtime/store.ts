@@ -100,6 +100,11 @@ export function bucketFor(env: NotificationEnvelope): Bucket | null {
       return `chat:${(env.payload as { id: string }).id}`;
     case 'MESSAGE_DELETED':
       return null;
+    // A view/reaction changed on a message — pure cache-refresh signal (applyEffects
+    // refetches the chat's aggregates). No badge, no inbox row, no sound; dispatchLive
+    // marks it read immediately.
+    case 'VIEWING':
+      return null;
     case 'CHAT_DELETED':
     case 'YOU_HAVE_BEEN_BLOCKED':
     case 'YOU_HAVE_BEEN_UNBLOCKED':

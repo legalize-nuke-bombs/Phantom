@@ -15,22 +15,43 @@ interface UserChipProps {
   size?: number;
   /** Link the avatar + name to the user's profile. Defaults to true. */
   link?: boolean;
+  /**
+   * Presence dot on the avatar: true → online (green), false → offline (dim), undefined →
+   * no dot at all. Caller supplies it from usePresence; omit to keep chips presence-free.
+   */
+  online?: boolean;
   className?: string;
 }
 
 /**
  * THE standard way to render a user inline anywhere — feeds, lists, chat, game
  * rows. Avatar (RankBadge) + display name, compact and optionally linked to the
- * profile at /u/{id}.
+ * profile at /u/{id}, with an optional presence dot.
  */
 export default function UserChip({
   user,
   level,
   size = 24,
   link = true,
+  online,
   className,
 }: UserChipProps) {
-  const badge = <RankBadge level={level} size={size} />;
+  const dot = Math.max(8, Math.round(size * 0.3));
+  const badge = (
+    <span className="relative inline-flex shrink-0">
+      <RankBadge level={level} size={size} />
+      {online !== undefined ? (
+        <span
+          aria-label={online ? 'в сети' : 'не в сети'}
+          className={clsx(
+            'absolute -bottom-px -right-px rounded-full ring-2 ring-panel',
+            online ? 'bg-win' : 'bg-muted',
+          )}
+          style={{ width: dot, height: dot }}
+        />
+      ) : null}
+    </span>
+  );
   const name = <span className="truncate">{user.displayName}</span>;
 
   if (link === false) {

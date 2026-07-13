@@ -40,6 +40,7 @@ import { useMyBan } from '@/shared/chat/ban';
 import { useBlockUser, useIsBlocked, useUnblockUser } from '@/shared/chat/blacklist';
 import { useStartDirectChat } from '@/shared/chat/chats';
 import { useMyExperience } from '@/shared/lib/experience';
+import { usePresence } from '@/shared/presence/usePresence';
 import { FeatureLock, useFeatureGate, useLevels } from '@/shared/lib/levelFeatures';
 import { formatTime } from '@/shared/lib/time';
 import { RANKS_ASC } from '@/shared/types';
@@ -248,9 +249,21 @@ function GatedBody<T>({
 
 /* ── header ────────────────────────────────────────────────────────────── */
 function ProfileHeader({ user, level }: { user: User; level: LevelName | null }) {
+  const presence = usePresence([user.id]).by.get(user.id);
   return (
     <div className="flex flex-col items-center gap-4 text-center sm:flex-row sm:items-center sm:text-left">
-      <RankBadge level={level} size={96} className="shrink-0 ring-2 ring-ton/40" />
+      <span className="relative shrink-0">
+        <RankBadge level={level} size={96} className="ring-2 ring-ton/40" />
+        {presence ? (
+          <span
+            aria-label={presence.online ? 'в сети' : 'не в сети'}
+            className={clsx(
+              'absolute bottom-1 right-1 size-5 rounded-full ring-4 ring-panel',
+              presence.online ? 'bg-win' : 'bg-muted',
+            )}
+          />
+        ) : null}
+      </span>
       <div className="min-w-0">
         <h1 className="truncate text-2xl font-semibold tracking-tight text-fg">{user.displayName}</h1>
         <p className="mt-0.5 truncate text-sm text-muted">@{user.username}</p>
@@ -275,6 +288,15 @@ function ProfileHeader({ user, level }: { user: User; level: LevelName | null })
         >
           На платформе с {formatTime(user.registeredAt, 'date')}
         </p>
+        {presence ? (
+          <p className={clsx('mt-1 text-xs', presence.online ? 'text-win' : 'text-muted')}>
+            {presence.online
+              ? 'в сети'
+              : presence.lastSeen != null
+                ? `был в сети ${formatTime(presence.lastSeen, 'relative')}`
+                : 'ещё не заходил'}
+          </p>
+        ) : null}
       </div>
     </div>
   );

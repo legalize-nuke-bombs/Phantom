@@ -16,6 +16,7 @@ import type { User } from '@/shared/types';
 import Button from '@/shared/ui/Button';
 import UserChip from '@/shared/ui/UserChip';
 import UserLookup from '@/shared/ui/UserLookup';
+import { usePresence } from '@/shared/presence/usePresence';
 import {
   chatOwnerId,
   useAddMember,
@@ -69,6 +70,7 @@ function ConfirmRow({
 function MemberRow({
   member,
   level,
+  online,
   isOwner,
   canManage,
   onKick,
@@ -76,6 +78,7 @@ function MemberRow({
 }: {
   member: ChatMember;
   level: ReturnType<typeof levelFor>;
+  online?: boolean;
   isOwner: boolean;
   canManage: boolean;
   onKick: () => void;
@@ -84,7 +87,7 @@ function MemberRow({
   return (
     <div className="flex items-center gap-2 py-2">
       <div className="min-w-0 flex-1">
-        <UserChip user={member.user} level={level} size={32} />
+        <UserChip user={member.user} level={level} size={32} online={online} />
       </div>
       {isOwner ? (
         <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-edge bg-panel-2 px-2 py-0.5 text-[11px] text-ice">
@@ -179,6 +182,7 @@ export default function ChatMembersPanel({ chat, onLeft }: ChatMembersPanelProps
   const canManage = amOwner;
 
   const exp = useExperienceBatch(chat.members.map((m) => m.user.id));
+  const presence = usePresence(chat.members.map((m) => m.user.id));
 
   const kickMember = useKickMember(chatId);
   const leaveChat = useLeaveChat(chatId);
@@ -215,6 +219,7 @@ export default function ChatMembersPanel({ chat, onLeft }: ChatMembersPanelProps
               key={member.id}
               member={member}
               level={levelFor(exp.data, member.user.id)}
+              online={presence.by.get(member.user.id)?.online}
               isOwner={member.user.id === ownerId}
               canManage={canManage && member.user.id !== myId}
               onKick={() => kickMember.mutate(member.user.id)}

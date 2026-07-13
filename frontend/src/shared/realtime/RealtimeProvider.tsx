@@ -24,14 +24,14 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/shared/auth/AuthContext';
 import { api } from '@/shared/api/client';
 import { sfx } from '@/shared/lib/sound';
-import { mergeIncomingMessage, removeMessageFromCache } from '@/shared/chat/chatCache';
+import { mergeIncomingMessage, removeMessageFromCache, chatMessagesKey } from '@/shared/chat/chatCache';
 import { GLOBAL_CHAT_ID } from '@/shared/chat/useChat';
 import { chatsListKey, chatDetailKey } from '@/shared/chat/chats';
 import { markBucketRead } from '@/shared/realtime/badges';
 import type { Chat } from '@/shared/chat/chats';
 import { bucketFor, putNotifications, removeNotifications, orphanChatNotificationIds, allIds, ensureOwner, clearStore } from './store';
 import { isConsumedByActiveView } from './activeViews';
-import type { ChatMessage, NotificationEnvelope } from './types';
+import type { ChatMessage, NotificationEnvelope, ViewingPayload } from './types';
 
 type RealtimeStatus = 'idle' | 'connecting' | 'connected';
 
@@ -215,6 +215,15 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
         case 'MESSAGE_DELETED':
           removeMessageFromCache(queryClient, env.payload as ChatMessage);
           break;
+        case 'VIEWING': {
+          // A view/reaction row landed — refetch this chat's messages so their view/reaction
+          // aggregates are exact (the payload is one row, not the recomputed totals). Only an
+          // OPEN chat refetches (refetchType 'active'); a closed one picks up fresh totals when
+          // reopened.
+          const chatId = (env.payload as ViewingPayload).chatId;
+          void queryClient.invalidateQueries({ queryKey: chatMessagesKey(chatId), refetchType: 'active' });
+          break;
+        }
         case 'CHAT_DELETED': {
           // The chat was deleted, or I was kicked — payload is the now-gone Chat (id = UUID
           // string; NEVER Number() it). Mirror NEW_CHAT's eviction in reverse: drop this chat's

@@ -26,7 +26,7 @@ function BrandMark({ onLogoTap }: { onLogoTap?: () => void }) {
 }
 
 export default function RegisterPage() {
-  const { register, login } = useAuth();
+  const { register, refresh } = useAuth();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
 
@@ -109,13 +109,13 @@ export default function RegisterPage() {
     setError(null);
     setPending(true);
     try {
-      // Registration does not start a session — sign in to land on home.
-      await login(username.trim(), password, cap.proof!);
+      // Registration already opened the session (backend set the httpOnly cookie) —
+      // just hydrate the user from it and land on home. No second login/captcha.
+      await refresh();
       navigate('/');
     } catch (err) {
       setError(errorMessage(err, 'Не удалось войти. Попробуйте позже'));
       setPending(false);
-      void cap.reload();
     }
   }
 
@@ -158,16 +158,6 @@ export default function RegisterPage() {
             </button>
           </div>
 
-          <div className="mt-5">
-            <CaptchaField
-              challenge={cap.challenge}
-              answer={cap.answer}
-              onAnswer={cap.setAnswer}
-              onReload={cap.reload}
-              disabled={pending}
-            />
-          </div>
-
           {error && (
             <p className="mt-4 text-sm text-lose" role="alert">
               {error}
@@ -178,7 +168,6 @@ export default function RegisterPage() {
             type="button"
             size="lg"
             loading={pending}
-            disabled={cap.proof == null}
             onClick={handleContinue}
             className="mt-5 w-full"
           >

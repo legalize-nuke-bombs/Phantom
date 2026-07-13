@@ -12,6 +12,8 @@ import { errorMessage } from '@/shared/api/errors';
 import { useAmIBlocked, useIsBlocked } from '@/shared/chat/blacklist';
 import { otherMembers, useChatDetail } from '@/shared/chat/chats';
 import { GLOBAL_CHAT_ID, useChatMessages, useSendMessage } from '@/shared/chat/useChat';
+import { useReadChat } from '@/shared/chat/useReactions';
+import { usePresence } from '@/shared/presence/usePresence';
 import { markBucketRead, useUnreadCount } from '@/shared/realtime/badges';
 import { useConsumesNotifications } from '@/shared/realtime/activeViews';
 import { bucketFor } from '@/shared/realtime/store';
@@ -83,6 +85,7 @@ export default function ChatRoom({ chatId }: { chatId: string }) {
   // Rank-ghost avatars: batch the senders' levels (privacy-hidden users fall back to ◇).
   const senderIds = useMemo(() => [...new Set(messages.map((m) => m.user.id))], [messages]);
   const { data: levels } = useExperienceBatch(senderIds);
+  const presence = usePresence(senderIds);
 
   // Precompute display grouping once per message change (keeps the map() below pure and
   // calls `new Date()` once, not per row): a divider when the calendar day changes, and
@@ -152,6 +155,17 @@ export default function ChatRoom({ chatId }: { chatId: string }) {
   // flickers here. The effect above drains whatever accumulated before we opened it.
   useConsumesNotifications((env) => bucketFor(env) === chatBucket);
 
+  // Opening a chat = reading everything in it: mark the whole chat read on open and whenever a
+  // new message lands (keyed off newestId, so an invalidate-driven refetch of the same messages
+  // doesn't retrigger it — no loop). Skips the public/favorites chats (the backend skips them
+  // too). One call, no id bookkeeping.
+  const readChat = useReadChat(chatId);
+  useEffect(() => {
+    if (chatId === GLOBAL_CHAT_ID || chat?.type === 'FAVORITES') return;
+    readChat.mutate();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [newestId, chatId, chat?.type]);
+
   if (query.isLoading) {
     return (
       <div className="grid h-full place-items-center rounded-xl border border-edge bg-panel">
@@ -208,6 +222,8 @@ export default function ChatRoom({ chatId }: { chatId: string }) {
                   own={m.user.id === user?.id}
                   level={levelFor(levels, m.user.id)}
                   showHeader={runStart}
+                  showViews={chat?.type === 'GROUP'}
+                  online={presence.by.get(m.user.id)?.online}
                 />
               </li>
             ))}
