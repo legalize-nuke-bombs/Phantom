@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import clsx from 'clsx';
 import type { LevelName, ShortUser, User } from '@/shared/types';
+import { usePresence } from '@/shared/presence/usePresence';
 import RankBadge from '@/shared/ui/RankBadge';
 
 interface UserChipProps {
@@ -16,17 +17,20 @@ interface UserChipProps {
   /** Link the avatar + name to the user's profile. Defaults to true. */
   link?: boolean;
   /**
-   * Presence dot on the avatar: true → online (green), false → offline (dim), undefined →
-   * no dot at all. Caller supplies it from usePresence; omit to keep chips presence-free.
+   * Explicit presence. When given (e.g. from a batch usePresence in a member list) it's used
+   * directly. When omitted and `presence` is on (default), the chip auto-loads its OWN presence
+   * — so a dot shows up everywhere a user is rendered, exactly like the rank badge, with no
+   * caller wiring.
    */
   online?: boolean;
+  /** Opt a chip out of the presence dot entirely (default: show it). */
+  presence?: boolean;
   className?: string;
 }
 
 /**
  * THE standard way to render a user inline anywhere — feeds, lists, chat, game
- * rows. Avatar (RankBadge) + display name, compact and optionally linked to the
- * profile at /u/{id}, with an optional presence dot.
+ * rows. Avatar (RankBadge) + display name + presence dot, optionally linked to /u/{id}.
  */
 export default function UserChip({
   user,
@@ -34,18 +38,25 @@ export default function UserChip({
   size = 24,
   link = true,
   online,
+  presence = true,
   className,
 }: UserChipProps) {
-  const dot = Math.max(8, Math.round(size * 0.3));
+  // Auto-load presence only when opted in (default) AND the caller didn't already pass it
+  // (a batch in a big list is cheaper — those pass `online` and this query stays disabled).
+  const wantAuto = presence && online === undefined;
+  const auto = usePresence(wantAuto ? [user.id] : []);
+  const dotOnline = online !== undefined ? online : wantAuto ? auto.by.get(user.id)?.online : undefined;
+
+  const dot = Math.max(9, Math.round(size * 0.32));
   const badge = (
     <span className="relative inline-flex shrink-0">
       <RankBadge level={level} size={size} />
-      {online !== undefined ? (
+      {dotOnline !== undefined ? (
         <span
-          aria-label={online ? 'в сети' : 'не в сети'}
+          aria-label={dotOnline ? 'в сети' : 'не в сети'}
           className={clsx(
-            'absolute -bottom-px -right-px rounded-full ring-2 ring-panel',
-            online ? 'bg-win' : 'bg-muted',
+            'absolute bottom-0 right-0 rounded-full ring-2 ring-panel',
+            dotOnline ? 'bg-win' : 'bg-muted',
           )}
           style={{ width: dot, height: dot }}
         />

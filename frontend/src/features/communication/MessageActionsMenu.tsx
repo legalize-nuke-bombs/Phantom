@@ -12,6 +12,8 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Trash2 } from 'lucide-react';
 import clsx from 'clsx';
 
+import { AnimatedEmoji } from './AnimatedEmoji';
+
 /** Which side of the bubble the popover opens toward (a hint; it flips if there's no room). */
 export type MenuAnchor = { side: 'top' | 'bottom' };
 
@@ -104,7 +106,7 @@ export default function MessageActionsMenu({
             // Its own scroll area (touch too): dismissing the menu on outer scroll shouldn't
             // stop the emoji grid from scrolling. stopPropagation keeps wheel/touch inside it.
             onWheel={(e) => e.stopPropagation()}
-            className="grid max-h-[13.5rem] w-[19rem] max-w-[calc(100vw-4rem)] grid-cols-8 gap-0.5 overflow-y-auto overscroll-contain rounded-2xl border border-edge bg-panel p-1.5 shadow-xl"
+            className="grid max-h-[17.5rem] w-[19rem] max-w-[calc(100vw-4rem)] grid-cols-8 gap-0.5 overflow-y-auto overscroll-contain rounded-2xl border border-edge bg-panel p-1.5 shadow-xl"
           >
             {REACTION_EMOJIS.map((emoji) => (
               <button
@@ -114,11 +116,11 @@ export default function MessageActionsMenu({
                 aria-label={`Реакция ${emoji}`}
                 onClick={() => onReact(emoji)}
                 className={clsx(
-                  'grid size-9 place-items-center rounded-lg text-2xl leading-none transition-transform duration-150 hover:scale-125 focus:outline-none focus-visible:scale-125',
+                  'grid size-10 place-items-center rounded-lg transition-transform duration-150 hover:scale-125 focus:outline-none focus-visible:scale-125',
                   myReaction === emoji && 'bg-ton/20',
                 )}
               >
-                {emoji}
+                <AnimatedEmoji emoji={emoji} size={30} />
               </button>
             ))}
           </div>
