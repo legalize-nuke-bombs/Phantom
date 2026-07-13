@@ -3,7 +3,6 @@ package com.example.phantom.notification;
 import com.example.phantom.jwt.JwtTokenProvider;
 import com.example.phantom.topic.TopicAccessService;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.context.event.EventListener;
 import org.springframework.messaging.Message;
 import org.springframework.messaging.MessageChannel;
 import org.springframework.messaging.MessagingException;
@@ -14,12 +13,9 @@ import org.springframework.messaging.support.ChannelInterceptor;
 import org.springframework.messaging.support.MessageHeaderAccessor;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.stereotype.Component;
-import org.springframework.web.socket.messaging.SessionDisconnectEvent;
 
 import java.security.Principal;
 import java.util.List;
-import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
 
 @Component
 @Slf4j
@@ -27,11 +23,12 @@ public class StompAuthChannelInterceptor implements ChannelInterceptor {
 
     private final JwtTokenProvider jwtTokenProvider;
     private final TopicAccessService topicAccessService;
-    private final Map<String, Long> sessionUsers = new ConcurrentHashMap<>();
+    private final WebSocketSessionRegistry sessionRegistry;
 
-    public StompAuthChannelInterceptor(JwtTokenProvider jwtTokenProvider, TopicAccessService topicAccessService) {
+    public StompAuthChannelInterceptor(JwtTokenProvider jwtTokenProvider, TopicAccessService topicAccessService, WebSocketSessionRegistry sessionRegistry) {
         this.jwtTokenProvider = jwtTokenProvider;
         this.topicAccessService = topicAccessService;
+        this.sessionRegistry = sessionRegistry;
     }
 
     @Override
@@ -47,7 +44,7 @@ public class StompAuthChannelInterceptor implements ChannelInterceptor {
                         throw new MessagingException("unauthorized");
                     }
                     accessor.setUser(new UsernamePasswordAuthenticationToken(userId, null, List.of()));
-                    sessionUsers.put(accessor.getSessionId(), userId);
+                    sessionRegistry.register(accessor.getSessionId(), userId);
                     log.info("user {} connected successful", userId);
                 }
                 case SUBSCRIBE -> {
@@ -74,7 +71,7 @@ public class StompAuthChannelInterceptor implements ChannelInterceptor {
         SimpMessageHeaderAccessor outbound = MessageHeaderAccessor.getAccessor(message, SimpMessageHeaderAccessor.class);
         if (outbound != null && outbound.getMessageType() == SimpMessageType.MESSAGE) {
             String destination = outbound.getDestination();
-            Long userId = sessionUsers.get(outbound.getSessionId());
+            Long userId = sessionRegistry.userId(outbound.getSessionId());
             if (userId != null && destination != null && !topicAccessService.canReadWs(userId, destination)) {
                 log.warn("rejected outbound message: user {} no longer has permission for {}", userId, destination);
                 return null;
@@ -82,11 +79,6 @@ public class StompAuthChannelInterceptor implements ChannelInterceptor {
         }
 
         return message;
-    }
-
-    @EventListener
-    public void onDisconnect(SessionDisconnectEvent event) {
-        sessionUsers.remove(event.getSessionId());
     }
 
     private Long resolveUserId(String authorizationHeader) {
