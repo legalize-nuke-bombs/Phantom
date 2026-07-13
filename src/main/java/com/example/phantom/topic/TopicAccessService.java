@@ -12,6 +12,7 @@ import org.springframework.stereotype.Service;
 import java.time.Instant;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicLong;
 
 @Service
 @Slf4j
@@ -25,10 +26,10 @@ public class TopicAccessService {
     private volatile Instant cacheTimestamp;
     private final Map<Long, Map<String, Boolean>> cache;
 
-    private long dbCallsGranted;
-    private long dbCallsRejected;
-    private long cacheUsesGranted;
-    private long cacheUsesRejected;
+    private final AtomicLong dbCallsGranted;
+    private final AtomicLong dbCallsRejected;
+    private final AtomicLong cacheUsesGranted;
+    private final AtomicLong cacheUsesRejected;
 
     public TopicAccessService(UserRepository userRepository, TopicRepository topicRepository, @Value("${topic.access.max-cache}") Long topicAccessMaxCache, @Value("${topic.access.max-cache-duration-s}") Long topicAccessMaxCacheDurationS) {
         this.userRepository = userRepository;
@@ -39,10 +40,10 @@ public class TopicAccessService {
         this.cacheTimestamp = Instant.now();
         this.cache = new ConcurrentHashMap<>();
 
-        this.dbCallsGranted = 0;
-        this.dbCallsRejected = 0;
-        this.cacheUsesGranted = 0;
-        this.cacheUsesRejected = 0;
+        this.dbCallsGranted = new AtomicLong(0);
+        this.dbCallsRejected = new AtomicLong(0);
+        this.cacheUsesGranted = new AtomicLong(0);
+        this.cacheUsesRejected = new AtomicLong(0);
     }
 
     public boolean canReadWs(Long userId, String destination) {
@@ -65,11 +66,11 @@ public class TopicAccessService {
             Boolean cached = topicCache.get(destinationTopicId);
             if (cached != null) {
                 if (cached) {
-                    cacheUsesGranted++;
+                    cacheUsesGranted.incrementAndGet();
                     return true;
                 }
                 else {
-                    cacheUsesRejected++;
+                    cacheUsesRejected.incrementAndGet();
                     return false;
                 }
             }
@@ -77,7 +78,7 @@ public class TopicAccessService {
 
         User user = userRepository.findById(userId).orElse(null);
         if (user == null) {
-            dbCallsRejected++;
+            dbCallsRejected.incrementAndGet();
             return false;
         }
 
@@ -98,11 +99,11 @@ public class TopicAccessService {
         }
 
         if (result) {
-            dbCallsGranted++;
+            dbCallsGranted.incrementAndGet();
             return true;
         }
 
-        dbCallsRejected++;
+        dbCallsRejected.incrementAndGet();
         return false;
     }
 
@@ -154,15 +155,15 @@ public class TopicAccessService {
 
     @Scheduled(fixedDelay = 60 * 1000)
     public void printStats() {
-        log.info("db total {} (granted {}, rejected {}). cache total {} (granted {}, rejected {})", dbCallsGranted + dbCallsRejected, dbCallsGranted, dbCallsRejected, cacheUsesGranted + cacheUsesRejected, cacheUsesGranted, cacheUsesRejected);
+        log.info("db total {} (granted {}, rejected {}). cache total {} (granted {}, rejected {})", dbCallsGranted.get() + dbCallsRejected.get(), dbCallsGranted, dbCallsRejected, cacheUsesGranted.get() + cacheUsesRejected.get(), cacheUsesGranted, cacheUsesRejected);
     }
 
     @Scheduled(cron = "0 0 0 * * *")
     public void cleanStats() {
         log.info("cleaning stats");
-        dbCallsGranted = 0;
-        dbCallsRejected = 0;
-        cacheUsesGranted = 0;
-        cacheUsesRejected = 0;
+        dbCallsGranted.set(0);
+        dbCallsRejected.set(0);
+        cacheUsesGranted.set(0);
+        cacheUsesRejected.set(0);
     }
 }
