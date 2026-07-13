@@ -27,18 +27,18 @@ public class AuthController {
     }
 
     @PostMapping("/register")
-    public ResponseEntity<Map<String, String>> register(
+    public ResponseEntity<RegisterResponse> register(
             @Valid @RequestBody RegisterRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(authService.register(request));
     }
 
     @PostMapping("/login")
-    public ResponseEntity<Map<String, String>> login(
+    public ResponseEntity<LoginResponse> login(
             @Valid @RequestBody LoginRequest request,
             HttpServletRequest httpRequest,
             HttpServletResponse response) {
-        Map<String, String> result = authService.login(request);
-        setTokenCookie(result.get("token"), httpRequest, response);
+        LoginResponse result = authService.login(request);
+        setTokenCookie(result.getToken(), httpRequest, response);
         return ResponseEntity.ok(result);
     }
 

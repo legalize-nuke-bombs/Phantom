@@ -74,7 +74,7 @@ public class AuthService {
     }
 
     @Transactional
-    public Map<String, String> register(RegisterRequest request) {
+    public RegisterResponse register(RegisterRequest request) {
         String username = request.getUsername();
         String displayName = request.getDisplayName();
         String password = request.getPassword();
@@ -170,10 +170,13 @@ public class AuthService {
 
         notificationPublishService.createUserNotification(user, NotificationType.WELCOME, null);
         log.info("registration successful: user {}", user.getId());
-        return Map.of("recoveryKey", recoveryKey);
+        return new RegisterResponse(
+                jwtTokenProvider.generateToken(user.getId()),
+                recoveryKey
+        );
     }
 
-    public Map<String, String> login(LoginRequest request) {
+    public LoginResponse login(LoginRequest request) {
         captchaService.verify(request.getCaptcha());
 
         String username = request.getUsername();
@@ -186,7 +189,7 @@ public class AuthService {
         }
 
         log.info("login successful: user {}", user.getId());
-        return Map.of("token", jwtTokenProvider.generateToken(user.getId()));
+        return new LoginResponse(jwtTokenProvider.generateToken(user.getId()));
     }
 
     @Transactional
