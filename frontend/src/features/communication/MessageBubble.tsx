@@ -299,10 +299,21 @@ function ReactionBar({
   canReact: boolean;
   onReact: (emoji: string) => void;
 }) {
-  if (reactions.length === 0) return null;
+  // Reactions come straight from the server, so a direct API caller could inject junk (the
+  // picker only ever sends real emoji, but the endpoint can't assume that). Render only entries
+  // that actually contain an emoji — anything else is dropped, so a bogus reaction can never
+  // break the row. The backend also bounds the string to 2 chars, so nothing huge gets here.
+  //
+  // Then order them DETERMINISTICALLY (the backend aggregates with a bare GROUP BY, so its row
+  // order isn't stable across fetches): most-reacted first, ties broken by codepoint. So the
+  // pills look identical the instant you tap one and after a reload — no shuffling.
+  const shown = reactions
+    .filter((r) => /\p{Extended_Pictographic}/u.test(r.reaction))
+    .sort((a, b) => b.count - a.count || (a.reaction < b.reaction ? -1 : a.reaction > b.reaction ? 1 : 0));
+  if (shown.length === 0) return null;
   return (
     <div className="mt-1.5 flex flex-wrap gap-1">
-      {reactions.map((r) => {
+      {shown.map((r) => {
         const mine = myReaction === r.reaction;
         return (
           <button
