@@ -6,6 +6,7 @@ import com.example.phantom.chat.chat.Chat;
 import com.example.phantom.chat.chat.ChatRepository;
 import com.example.phantom.chat.chat.ChatRepresentation;
 import com.example.phantom.chat.chat.ChatType;
+import com.example.phantom.chat.viewing.Viewing;
 import com.example.phantom.chat.viewing.ViewingRepository;
 import com.example.phantom.disk.File;
 import com.example.phantom.disk.FileRepository;
@@ -73,6 +74,7 @@ public class MessageService {
         List<Long> messageIds = messages.stream().map(Message::getId).toList();
         Map<Long, Long> viewsByMessage = new HashMap<>();
         Map<Long, List<ReactionCount>> reactionsByMessage = new HashMap<>();
+        Map<Long, String> myReactionByMessage = new HashMap<>();
         if (!messageIds.isEmpty()) {
             for (Object[] row : viewingRepository.countViewsByMessageIds(messageIds)) {
                 viewsByMessage.put((Long) row[0], (Long) row[1]);
@@ -80,10 +82,13 @@ public class MessageService {
             for (Object[] row : viewingRepository.countReactionsByMessageIds(messageIds)) {
                 reactionsByMessage.computeIfAbsent((Long) row[0], k -> new ArrayList<>()).add(new ReactionCount((String) row[1], (Long) row[2]));
             }
+            for (Object[] row : viewingRepository.findReactionsOfUser(messageIds, user.getId())) {
+                myReactionByMessage.put((Long) row[0], (String) row[1]);
+            }
         }
 
         return messages.stream()
-                .map(message -> new MessageRepresentation(message, viewsByMessage.getOrDefault(message.getId(), 0L), reactionsByMessage.getOrDefault(message.getId(), List.of())))
+                .map(message -> new MessageRepresentation(message, viewsByMessage.getOrDefault(message.getId(), 0L), reactionsByMessage.getOrDefault(message.getId(), List.of()), myReactionByMessage.get(message.getId())))
                 .toList();
     }
 
@@ -122,7 +127,15 @@ public class MessageService {
         message.setAttachment(attachment);
         message = messageRepository.save(message);
 
-        MessageRepresentation representation = new MessageRepresentation(message);
+        if (!chat.getTopic().getAllowAuthorized()) {
+            Viewing viewing = new Viewing();
+            viewing.setUser(user);
+            viewing.setMessage(message);
+            viewing.setTimestamp(Instant.now().getEpochSecond());
+            viewingRepository.save(viewing);
+        }
+
+        MessageRepresentation representation = new MessageRepresentation(message, 1, List.of(), null);
         notificationPublishService.createTopicNotification(chat.getTopic(), NotificationType.MESSAGE_RECEIVED, representation);
         log.info("sent message for user {}", userId);
         return representation;
