@@ -6,6 +6,7 @@ import com.example.phantom.chat.chat.Chat;
 import com.example.phantom.chat.chat.ChatRepository;
 import com.example.phantom.chat.chat.ChatRepresentation;
 import com.example.phantom.chat.chat.ChatType;
+import com.example.phantom.chat.viewing.ViewingRepository;
 import com.example.phantom.disk.File;
 import com.example.phantom.disk.FileRepository;
 import com.example.phantom.exception.ApiException;
@@ -43,8 +44,9 @@ public class MessageService {
     private final FileRepository fileRepository;
     private final RateLimitService rateLimitService;
     private final NotificationPublishService notificationPublishService;
+    private final ViewingRepository viewingRepository;
 
-    public MessageService(UserRepository userRepository, ChatRepository chatRepository, TopicAccessService topicAccessService, TopicMemberRepository topicMemberRepository, MessageRepository messageRepository, BanlistService banlistService, BlacklistService blacklistService, RateLimitService rateLimitService, FileRepository fileRepository, NotificationPublishService notificationPublishService) {
+    public MessageService(UserRepository userRepository, ChatRepository chatRepository, TopicAccessService topicAccessService, TopicMemberRepository topicMemberRepository, MessageRepository messageRepository, BanlistService banlistService, BlacklistService blacklistService, RateLimitService rateLimitService, FileRepository fileRepository, NotificationPublishService notificationPublishService, ViewingRepository viewingRepository) {
         this.userRepository = userRepository;
         this.chatRepository = chatRepository;
         this.topicAccessService = topicAccessService;
@@ -55,6 +57,7 @@ public class MessageService {
         this.fileRepository = fileRepository;
         this.rateLimitService = rateLimitService;
         this.notificationPublishService = notificationPublishService;
+        this.viewingRepository = viewingRepository;
     }
 
     public List<MessageRepresentation> get(Long userId, UUID chatId, Integer limit, Long before) {
@@ -67,7 +70,21 @@ public class MessageService {
 
         List<Message> messages = messageRepository.findByChatIdWithAttachmentsAndUsersAndChatsPageable(chat.getId(), before, pageable);
 
-        return messages.stream().map(MessageRepresentation::new).toList();
+        List<Long> messageIds = messages.stream().map(Message::getId).toList();
+        Map<Long, Long> viewsByMessage = new HashMap<>();
+        Map<Long, List<ReactionCount>> reactionsByMessage = new HashMap<>();
+        if (!messageIds.isEmpty()) {
+            for (Object[] row : viewingRepository.countViewsByMessageIds(messageIds)) {
+                viewsByMessage.put((Long) row[0], (Long) row[1]);
+            }
+            for (Object[] row : viewingRepository.countReactionsByMessageIds(messageIds)) {
+                reactionsByMessage.computeIfAbsent((Long) row[0], k -> new ArrayList<>()).add(new ReactionCount((String) row[1], (Long) row[2]));
+            }
+        }
+
+        return messages.stream()
+                .map(message -> new MessageRepresentation(message, viewsByMessage.getOrDefault(message.getId(), 0L), reactionsByMessage.getOrDefault(message.getId(), List.of())))
+                .toList();
     }
 
     @Transactional

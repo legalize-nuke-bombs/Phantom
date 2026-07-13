@@ -10,6 +10,7 @@ public enum NotificationType {
     MESSAGE_DELETED,
     NEW_CHAT,
     CHAT_DELETED,
+    VIEWING,
 
     YOU_HAVE_BEEN_BLOCKED,
     YOU_HAVE_BEEN_UNBLOCKED,

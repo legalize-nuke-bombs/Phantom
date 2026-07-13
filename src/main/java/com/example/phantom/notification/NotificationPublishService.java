@@ -21,13 +21,13 @@ public class NotificationPublishService {
     private final SimpMessagingTemplate messagingTemplate;
     private final ObjectMapper objectMapper;
 
-    private final AtomicLong published;
+    private final AtomicLong publishedTotal;
 
     public NotificationPublishService(NotificationRepository notificationRepository, SimpMessagingTemplate messagingTemplate, ObjectMapper objectMapper) {
         this.notificationRepository = notificationRepository;
         this.messagingTemplate = messagingTemplate;
         this.objectMapper = objectMapper;
-        this.published = new AtomicLong(0);
+        this.publishedTotal = new AtomicLong(0);
     }
 
     @Transactional
@@ -68,7 +68,7 @@ public class NotificationPublishService {
             }
         }
         notificationRepository.saveAll(notifications);
-        published.addAndGet(notifications.size());
+        publishedTotal.addAndGet(notifications.size());
     }
 
     private void convertAndSend(Notification notification) {
@@ -81,12 +81,12 @@ public class NotificationPublishService {
 
     @Scheduled(fixedDelay = 60 * 1000)
     public void printStats() {
-        log.info("published {}", published);
+        log.info("published total {}", publishedTotal);
     }
 
     @Scheduled(cron = "0 0 0 * * *")
     public void cleanStats() {
         log.info("cleaning stats");
-        published.set(0);
+        publishedTotal.set(0);
     }
 }
