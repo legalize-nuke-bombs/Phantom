@@ -8,7 +8,7 @@ import java.util.List;
 
 public interface PresenceRepository extends JpaRepository<Presence, Long> {
     @Modifying
-    @Query("UPDATE Presence p SET p.lastSeen = ?2 WHERE p.id = ?1")
+    @Query(value = "INSERT INTO presences (user_id, last_seen) VALUES (?1, ?2) ON CONFLICT (user_id) DO UPDATE SET last_seen = ?2", nativeQuery = true)
     void updateLastSeen(Long userId, Long lastSeen);
 
     @Query("SELECT p FROM Presence p WHERE p.id IN ?1")
