@@ -36,7 +36,8 @@ interface AuthState {
   login: (username: string, password: string, captcha: CaptchaProof) => Promise<void>;
   /**
    * Creates the account and returns the ONE-TIME recovery key the backend mints.
-   * Does NOT start a session — surface the key, then call login().
+   * Registration now opens the session immediately (backend sets the httpOnly token
+   * cookie), so no separate login() is needed — just refresh() to hydrate the user.
    */
   register: (args: RegisterArgs, captcha: CaptchaProof) => Promise<string>;
   /**
@@ -102,9 +103,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // dropped every referral: Spring had nowhere to bind the query param, so the invite
     // registered as a walk-in. Pass the whole args as the body; JSON.stringify omits the
     // undefined optionals, so a plain sign-up still sends just {username,displayName,password}.
-    const res = await api.post<{ recoveryKey: string }>('/auth/register', { ...args, captcha });
+    //
+    // Register now sets the httpOnly `token` cookie (and returns it in the body for CLI
+    // callers) — the session is live right away. Wipe any previous user's cached data
+    // before this one can load, same as login().
+    const res = await api.post<{ token: string; recoveryKey: string }>('/auth/register', { ...args, captcha });
+    queryClient.clear();
     return res.recoveryKey;
-  }, []);
+  }, [queryClient]);
 
   const recover = useCallback(async (args: RecoverArgs, captcha: CaptchaProof) => {
     await api.post<{ message: string }>('/auth/recover', { ...args, captcha });

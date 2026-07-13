@@ -15,6 +15,8 @@ import {
   useStartDirectChat,
 } from '@/shared/chat/chats';
 import type { User } from '@/shared/types';
+import { levelFor, useExperienceBatch } from '@/shared/lib/experience';
+import { usePresence } from '@/shared/presence/usePresence';
 import Button from '@/shared/ui/Button';
 import Card from '@/shared/ui/Card';
 import UserChip from '@/shared/ui/UserChip';
@@ -50,6 +52,11 @@ export default function CreateChatModal({
   // Группа-specific state.
   const [name, setName] = useState('');
   const [members, setMembers] = useState<User[]>([]);
+  // Ranks + presence for the picked members — the chip showed a blank ◇ badge before because
+  // level was hard-coded null. Batch both off the current member ids.
+  const memberIds = members.map((m) => m.id);
+  const memberExp = useExperienceBatch(memberIds);
+  const memberPresence = usePresence(memberIds);
 
   const startChat = useStartDirectChat();
   const createGroup = useCreateGroupChat();
@@ -217,14 +224,19 @@ export default function CreateChatModal({
             {alreadyPicked ? <p className="-mt-1 text-xs text-muted">Уже добавлен</p> : null}
 
             {members.length > 0 ? (
-              <ul className="flex flex-col gap-2">
+              <ul className="flex max-h-56 flex-col gap-2 overflow-y-auto">
                 {members.map((m) => (
                   <li
                     key={m.id}
                     className="flex items-center gap-2 rounded-xl border border-edge bg-panel-2 px-2.5 py-2"
                   >
                     <div className="min-w-0 flex-1">
-                      <UserChip user={m} level={null} size={28} />
+                      <UserChip
+                        user={m}
+                        level={levelFor(memberExp.data, m.id)}
+                        size={28}
+                        online={memberPresence.by.get(m.id)?.online}
+                      />
                     </div>
                     <button
                       type="button"

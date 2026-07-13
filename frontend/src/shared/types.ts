@@ -25,6 +25,18 @@ export interface ShortUser {
   role: Role;
 }
 
+/**
+ * PresenceRepresentation — GET /api/presence?ids=1,2,3. `online` = the user has at least one
+ * live socket right now; `lastSeen` = epoch seconds of their last disconnect (null if they've
+ * never been online). Poll-based — the backend does NOT push presence changes (by design, to
+ * avoid a broadcast storm in the global chat), so the UI refetches on an interval.
+ */
+export interface Presence {
+  id: number;
+  online: boolean;
+  lastSeen: number | null;
+}
+
 /** WalletRepresentation — GET /api/wallets/me. balance is an internal USD decimal string. */
 export interface Wallet {
   id: number;
