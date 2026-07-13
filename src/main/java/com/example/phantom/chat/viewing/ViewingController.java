@@ -20,9 +20,9 @@ public class ViewingController {
         this.viewingService = viewingService;
     }
 
-    @PostMapping
-    public void viewBatch(@AuthenticationPrincipal Long userId, @RequestBody @Valid ViewBatchRequest request) {
-        viewingService.viewBatch(userId, request);
+    @PostMapping("/read")
+    public void readChat(@AuthenticationPrincipal Long userId, @RequestBody @Valid ReadChatRequest request) {
+        viewingService.readChat(userId, request);
     }
 
     @PostMapping("/reactions")
