@@ -1,6 +1,7 @@
 package com.example.phantom.auth;
 
 import com.example.phantom.jwt.JwtAuthFilter;
+import com.example.phantom.jwt.JwtTokenResolveService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
@@ -55,7 +56,7 @@ public class AuthController {
         if (token == null) {
             return;
         }
-        ResponseCookie cookie = ResponseCookie.from(JwtAuthFilter.TOKEN_COOKIE, token)
+        ResponseCookie cookie = ResponseCookie.from(JwtTokenResolveService.TOKEN_COOKIE, token)
                 .httpOnly(true)
                 .secure(request.isSecure())
                 .sameSite("Lax")

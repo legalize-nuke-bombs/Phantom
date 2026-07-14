@@ -15,7 +15,7 @@ public class JwtController {
 
     @GetMapping
     public ResponseEntity<Map<String, String>> get(
-            @CookieValue(name = JwtAuthFilter.TOKEN_COOKIE, required = false) String token) {
+            @CookieValue(name = JwtTokenResolveService.TOKEN_COOKIE, required = false) String token) {
         if (token == null) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
         }
