@@ -39,9 +39,8 @@ public class ViewingService {
     private final BanlistService banlistService;
     private final NotificationPublishService notificationPublishService;
     private final TopicAccessService topicAccessService;
-    private final ViewingWriter viewingWriter;
 
-    public ViewingService(UserRepository userRepository, ChatRepository chatRepository, MessageRepository messageRepository, ViewingRepository viewingRepository, RateLimitService rateLimitService, BanlistService banlistService, NotificationPublishService notificationPublishService, TopicAccessService topicAccessService, ViewingWriter viewingWriter) {
+    public ViewingService(UserRepository userRepository, ChatRepository chatRepository, MessageRepository messageRepository, ViewingRepository viewingRepository, RateLimitService rateLimitService, BanlistService banlistService, NotificationPublishService notificationPublishService, TopicAccessService topicAccessService) {
         this.userRepository = userRepository;
         this.chatRepository = chatRepository;
         this.messageRepository = messageRepository;
@@ -50,7 +49,6 @@ public class ViewingService {
         this.banlistService = banlistService;
         this.notificationPublishService = notificationPublishService;
         this.topicAccessService = topicAccessService;
-        this.viewingWriter = viewingWriter;
     }
 
     @Transactional
@@ -66,17 +64,12 @@ public class ViewingService {
             return;
         }
 
-        List<Long> unviewed = viewingRepository.findUnviewedMessageIds(chatId, userId);
-        long timestamp = Instant.now().getEpochSecond();
-        int inserted = 0;
-        for (Long messageId : unviewed) {
-            Optional<ViewingRepresentation> created = viewingWriter.insertIfAbsent(userId, messageId, timestamp);
-            if (created.isPresent()) {
-                notificationPublishService.createTopicNotification(chat.getTopic(), NotificationType.VIEWING, created.get());
-                inserted++;
-            }
+        List<Long> insertedMessageIds = viewingRepository.insertMissingViewings(chatId, userId, Instant.now().getEpochSecond());
+        for (Long messageId : insertedMessageIds) {
+            viewingRepository.findByMessageIdAndUserId(messageId, userId).ifPresent(viewing ->
+                    notificationPublishService.createTopicNotification(chat.getTopic(), NotificationType.VIEWING, new ViewingRepresentation(viewing, null, true)));
         }
-        log.info("user {} read chat {}: {} new views", userId, chatId, inserted);
+        log.info("user {} read chat {}: {} new views", userId, chatId, insertedMessageIds.size());
     }
 
     @Transactional
