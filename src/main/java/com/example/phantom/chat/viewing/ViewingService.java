@@ -23,6 +23,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
+import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 @Service
@@ -37,8 +39,9 @@ public class ViewingService {
     private final BanlistService banlistService;
     private final NotificationPublishService notificationPublishService;
     private final TopicAccessService topicAccessService;
+    private final ViewingWriter viewingWriter;
 
-    public ViewingService(UserRepository userRepository, ChatRepository chatRepository, MessageRepository messageRepository, ViewingRepository viewingRepository, RateLimitService rateLimitService, BanlistService banlistService, NotificationPublishService notificationPublishService, TopicAccessService topicAccessService) {
+    public ViewingService(UserRepository userRepository, ChatRepository chatRepository, MessageRepository messageRepository, ViewingRepository viewingRepository, RateLimitService rateLimitService, BanlistService banlistService, NotificationPublishService notificationPublishService, TopicAccessService topicAccessService, ViewingWriter viewingWriter) {
         this.userRepository = userRepository;
         this.chatRepository = chatRepository;
         this.messageRepository = messageRepository;
@@ -47,6 +50,7 @@ public class ViewingService {
         this.banlistService = banlistService;
         this.notificationPublishService = notificationPublishService;
         this.topicAccessService = topicAccessService;
+        this.viewingWriter = viewingWriter;
     }
 
     @Transactional
@@ -62,7 +66,16 @@ public class ViewingService {
             return;
         }
 
-        int inserted = viewingRepository.insertMissingViewings(chatId, userId, Instant.now().getEpochSecond());
+        List<Long> unviewed = viewingRepository.findUnviewedMessageIds(chatId, userId);
+        long timestamp = Instant.now().getEpochSecond();
+        int inserted = 0;
+        for (Long messageId : unviewed) {
+            Optional<ViewingRepresentation> created = viewingWriter.insertIfAbsent(userId, messageId, timestamp);
+            if (created.isPresent()) {
+                notificationPublishService.createTopicNotification(chat.getTopic(), NotificationType.VIEWING, created.get());
+                inserted++;
+            }
+        }
         log.info("user {} read chat {}: {} new views", userId, chatId, inserted);
     }
 
@@ -78,17 +91,20 @@ public class ViewingService {
         banlistService.validateChatPermission(userId);
         rateLimitService.startAction(userId, RateLimitAction.SEND_MESSAGE, 1);
 
-        Viewing viewing = viewingRepository.findByMessageIdAndUserId(request.getMessageId(), userId).orElseGet(() -> {
-            Viewing created = new Viewing();
-            created.setUser(user);
-            created.setMessage(message);
-            created.setTimestamp(Instant.now().getEpochSecond());
-            return created;
+        Optional<Viewing> existing = viewingRepository.findByMessageIdAndUserId(request.getMessageId(), userId);
+        boolean created = existing.isEmpty();
+        String previousReaction = existing.map(Viewing::getReaction).orElse(null);
+        Viewing viewing = existing.orElseGet(() -> {
+            Viewing fresh = new Viewing();
+            fresh.setUser(user);
+            fresh.setMessage(message);
+            fresh.setTimestamp(Instant.now().getEpochSecond());
+            return fresh;
         });
         viewing.setReaction(request.getReaction());
         viewing = viewingRepository.save(viewing);
 
-        notificationPublishService.createTopicNotification(topic, NotificationType.VIEWING, new ViewingRepresentation(viewing));
+        notificationPublishService.createTopicNotification(topic, NotificationType.VIEWING, new ViewingRepresentation(viewing, previousReaction, created));
         log.info("user {} reacted to message {}", userId, request.getMessageId());
     }
 
@@ -102,10 +118,11 @@ public class ViewingService {
         }
         rateLimitService.startAction(userId, RateLimitAction.SEND_MESSAGE, 1);
 
+        String previousReaction = viewing.getReaction();
         viewing.setReaction(null);
         viewing = viewingRepository.save(viewing);
 
-        notificationPublishService.createTopicNotification(topic, NotificationType.VIEWING, new ViewingRepresentation(viewing));
+        notificationPublishService.createTopicNotification(topic, NotificationType.VIEWING, new ViewingRepresentation(viewing, previousReaction, false));
         log.info("user {} removed reaction from message {}", userId, request.getMessageId());
     }
 
@@ -128,7 +145,7 @@ public class ViewingService {
             viewing.setMessage(message);
             viewing.setTimestamp(Instant.now().getEpochSecond());
             viewing = viewingRepository.save(viewing);
-            notificationPublishService.createTopicNotification(message.getChat().getTopic(), NotificationType.VIEWING, new ViewingRepresentation(viewing));
+            notificationPublishService.createTopicNotification(message.getChat().getTopic(), NotificationType.VIEWING, new ViewingRepresentation(viewing, null, true));
         }
         catch (DataIntegrityViolationException ignored) {
 

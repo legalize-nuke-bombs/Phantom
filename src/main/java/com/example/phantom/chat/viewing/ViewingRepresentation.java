@@ -13,13 +13,17 @@ public class ViewingRepresentation {
     private final UserShortRepresentation user;
     private final Long timestamp;
     private final String reaction;
+    private final String previousReaction;
+    private final boolean created;
 
-    public ViewingRepresentation(Viewing viewing) {
+    public ViewingRepresentation(Viewing viewing, String previousReaction, boolean created) {
         this.id = viewing.getId();
         this.messageId = viewing.getMessage().getId();
         this.chatId = viewing.getMessage().getChat().getId();
         this.user = new UserShortRepresentation(viewing.getUser());
         this.timestamp = viewing.getTimestamp();
         this.reaction = viewing.getReaction();
+        this.previousReaction = previousReaction;
+        this.created = created;
     }
 }
