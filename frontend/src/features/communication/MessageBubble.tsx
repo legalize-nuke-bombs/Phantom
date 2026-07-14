@@ -21,6 +21,7 @@ import clsx from 'clsx';
 import { errorMessage } from '@/shared/api/errors';
 import { GLOBAL_CHAT_ID, useDeleteMessage } from '@/shared/chat/useChat';
 import { usePostReaction, useDeleteReaction } from '@/shared/chat/useReactions';
+import { useFeatureGate } from '@/shared/lib/levelFeatures';
 import { capabilitiesOf, useMyCapabilities, useRoles } from '@/shared/lib/roles';
 import { formatTime } from '@/shared/lib/time';
 import type { ChatMessage } from '@/shared/realtime/types';
@@ -81,9 +82,13 @@ export default function MessageBubble({
     (myId != null && message.user.id === myId) ||
     (chatId === GLOBAL_CHAT_ID && myCaps.isChatModerator && !authorIsModerator);
 
-  // Any signed-in member may react; the backend gates it (Echo + rate limit) and surfaces a
-  // friendly error if not allowed.
-  const canReact = myId != null;
+  // Reactions are gated exactly like sending a message — the backend requires the SEND_MESSAGE
+  // feature (unlocked at Echo) for a reaction too — so mirror that gate on the front instead of
+  // letting an under-ranked user tap into a 403. A signed-in but under-ranked member sees a lock
+  // hint in the actions menu (reactionLocked); a signed-out viewer sees no reaction UI at all.
+  const reactionGate = useFeatureGate('SEND_MESSAGE');
+  const canReact = myId != null && !reactionGate.locked;
+  const reactionLocked = myId != null && reactionGate.locked;
 
   const hasText = message.content.trim() !== '';
   const emojiCount = hasText ? emojiOnlyCount(message.content) : 0;
@@ -111,7 +116,9 @@ export default function MessageBubble({
     closeMenu();
   }
 
-  const actionable = canReact || canDelete;
+  // Open the popover when there's anything to show: the reaction grid, the delete action, or the
+  // "reactions unlock at Echo" lock hint for an under-ranked member.
+  const actionable = canReact || canDelete || reactionLocked;
 
   function onContextMenu(e: React.MouseEvent) {
     if (!actionable) return;
@@ -226,6 +233,8 @@ export default function MessageBubble({
                 anchor={anchor}
                 onClose={closeMenu}
                 canReact={canReact}
+                reactionLocked={reactionLocked}
+                reactionUnlockLevel={reactionGate.unlockLevel}
                 myReaction={message.myReaction}
                 onReact={handleReact}
                 canDelete={canDelete}

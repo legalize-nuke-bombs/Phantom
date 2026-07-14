@@ -3,9 +3,9 @@ import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { fileURLToPath, URL } from 'node:url'
 
-// Phantom backend (LAN). Dev server proxies API + websockets here so the
+// Phantom backend. Dev server proxies API + websockets here so the
 // SPA can use same-origin relative paths (/api, /ws) with no CORS.
-const BACKEND = 'http://192.168.1.12:8080'
+const BACKEND = 'http://localhost:8080'
 
 // https://vite.dev/config/
 export default defineConfig({
