@@ -24,7 +24,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/shared/auth/AuthContext';
 import { api } from '@/shared/api/client';
 import { sfx } from '@/shared/lib/sound';
-import { mergeIncomingMessage, removeMessageFromCache, chatMessagesKey } from '@/shared/chat/chatCache';
+import { mergeIncomingMessage, removeMessageFromCache, applyViewing } from '@/shared/chat/chatCache';
 import { GLOBAL_CHAT_ID } from '@/shared/chat/useChat';
 import { chatsListKey, chatDetailKey } from '@/shared/chat/chats';
 import { markBucketRead } from '@/shared/realtime/badges';
@@ -136,6 +136,20 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
     const subs = new Map<string, StompSubscription>();
     const resyncState = { running: false, rerun: false };
     let cancelled = false;
+
+    // VIEWING patches are deltas (they add/subtract view + reaction counts), not idempotent — yet
+    // the same frame can be seen twice: live, then again in a reconnect drain if it wasn't retired
+    // in the gap. Apply each notification id at most once. Bounded FIFO so a long-lived socket
+    // can't grow the set without limit (steady-state it holds only recent ids).
+    const appliedViewings = new Set<number>();
+    const appliedViewingOrder: number[] = [];
+    function markViewingApplied(id: number): void {
+      appliedViewings.add(id);
+      appliedViewingOrder.push(id);
+      if (appliedViewingOrder.length > 4000) {
+        for (const old of appliedViewingOrder.splice(0, 2000)) appliedViewings.delete(old);
+      }
+    }
     // Mirror stompjs' EXPONENTIAL backoff (100ms → ×2 → cap 10s) so the indicator can show a
     // countdown to the next attempt — the library doesn't expose "time until next reconnect".
     let reconnectAttempt = 0;
@@ -216,12 +230,19 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
           removeMessageFromCache(queryClient, env.payload as ChatMessage);
           break;
         case 'VIEWING': {
-          // A view/reaction row landed — refetch this chat's messages so their view/reaction
-          // aggregates are exact (the payload is one row, not the recomputed totals). Only an
-          // OPEN chat refetches (refetchType 'active'); a closed one picks up fresh totals when
-          // reopened.
-          const chatId = (env.payload as ViewingPayload).chatId;
-          void queryClient.invalidateQueries({ queryKey: chatMessagesKey(chatId), refetchType: 'active' });
+          // A view/reaction row changed — patch this message's aggregates in place, NO refetch. The
+          // payload carries the delta: `created` → +1 view (a new unique viewer, i.e. a read
+          // receipt / group view counter tick), and previousReaction→reaction moves one reaction
+          // count. An open chat updates live; a closed-but-cached one is patched all the same.
+          const p = env.payload as ViewingPayload;
+          // My own reaction change is already on screen from the optimistic mutation, so applying
+          // its echo would double-count — skip it. But my own pure VIEW (created, reaction
+          // unchanged) has no optimistic patch and must still apply. Others' frames always apply.
+          const myReactionEcho = p.user.id === userId && p.previousReaction !== p.reaction;
+          if (!myReactionEcho && !appliedViewings.has(env.id)) {
+            markViewingApplied(env.id);
+            applyViewing(queryClient, p, userId ?? undefined);
+          }
           break;
         }
         case 'CHAT_DELETED': {

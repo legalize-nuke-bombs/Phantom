@@ -95,6 +95,12 @@ export interface ReactionCount {
  * ViewingRepresentation — payload of VIEWING. One view/reaction row: `messageId` is what got
  * seen/reacted, `user` is who, `reaction` is the emoji or null (a plain view, or a reaction
  * that was just removed). Idempotent per (messageId, user).
+ *
+ * `previousReaction` + `created` describe the CHANGE this frame represents, so the client can
+ * apply an exact delta to the message's aggregates without refetching: `created` — the viewing
+ * row was newly inserted (a fresh view → views + 1); `previousReaction` — the emoji the row held
+ * before (move one count from the old bucket to `reaction`'s). For a pure new view both are
+ * "empty": created = true, previousReaction = reaction = null.
  */
 export interface ViewingPayload {
   id: number;
@@ -103,6 +109,8 @@ export interface ViewingPayload {
   user: ShortUser;
   timestamp: number; // epoch seconds
   reaction: string | null;
+  previousReaction: string | null;
+  created: boolean;
 }
 
 /** PresentRepresentation — payload of PRESENT_RECEIVED. */

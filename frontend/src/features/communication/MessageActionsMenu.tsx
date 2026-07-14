@@ -9,9 +9,10 @@
 //  - horizontal: grows to the RIGHT (`left-0`) into the chat column, never under the sidebar.
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Trash2 } from 'lucide-react';
+import { Lock, Trash2 } from 'lucide-react';
 import clsx from 'clsx';
 
+import type { LevelName } from '@/shared/types';
 import { AnimatedEmoji } from './AnimatedEmoji';
 
 /** Which side of the bubble the popover opens toward (a hint; it flips if there's no room). */
@@ -38,6 +39,8 @@ export default function MessageActionsMenu({
   anchor,
   onClose,
   canReact,
+  reactionLocked,
+  reactionUnlockLevel,
   myReaction,
   onReact,
   canDelete,
@@ -47,6 +50,10 @@ export default function MessageActionsMenu({
   anchor: MenuAnchor;
   onClose: () => void;
   canReact: boolean;
+  // Signed in but under the rank that unlocks reactions: show a lock hint instead of the grid.
+  reactionLocked: boolean;
+  // The rank that unlocks reactions (Echo), for the hint copy; null if the table isn't loaded.
+  reactionUnlockLevel: LevelName | null;
   myReaction: string | null;
   onReact: (emoji: string) => void;
   canDelete: boolean;
@@ -126,6 +133,13 @@ export default function MessageActionsMenu({
                 <AnimatedEmoji emoji={emoji} size={30} />
               </button>
             ))}
+          </div>
+        ) : reactionLocked ? (
+          <div className="flex items-center gap-1.5 rounded-2xl border border-edge bg-panel px-3 py-2 text-xs text-muted shadow-xl">
+            <Lock size={13} className="shrink-0" aria-hidden />
+            {reactionUnlockLevel
+              ? `Реакции откроются на ранге ${reactionUnlockLevel}`
+              : 'Реакции пока недоступны'}
           </div>
         ) : null}
 
