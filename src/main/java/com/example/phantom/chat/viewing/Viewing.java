@@ -8,6 +8,9 @@ import lombok.Setter;
 import org.hibernate.annotations.OnDelete;
 import org.hibernate.annotations.OnDeleteAction;
 
+/*
+Simple viewings should not be allowed in chats with allowAuthorized flags, only reactions
+ */
 @Entity
 @Table(name = "viewings", indexes = {
         @Index(name = "idx_viewings_message_id", columnList = "message_id"),
