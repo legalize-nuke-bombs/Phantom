@@ -2,7 +2,7 @@ package com.example.phantom.jwt;
 
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
-import jakarta.servlet.http.Cookie;
+import com.example.phantom.presence.PresenceService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -15,12 +15,14 @@ import java.util.List;
 @Component
 public class JwtAuthFilter extends OncePerRequestFilter {
 
-    public static final String TOKEN_COOKIE = "token";
-
     private final JwtTokenProvider jwtTokenProvider;
+    private final JwtTokenResolveService jwtTokenResolveService;
+    private final PresenceService presenceService;
 
-    public JwtAuthFilter(JwtTokenProvider jwtTokenProvider) {
+    public JwtAuthFilter(JwtTokenProvider jwtTokenProvider, JwtTokenResolveService jwtTokenResolveService, PresenceService presenceService) {
         this.jwtTokenProvider = jwtTokenProvider;
+        this.jwtTokenResolveService = jwtTokenResolveService;
+        this.presenceService = presenceService;
     }
 
     @Override
@@ -28,7 +30,7 @@ public class JwtAuthFilter extends OncePerRequestFilter {
                                     HttpServletResponse response,
                                     FilterChain filterChain) throws ServletException, IOException {
 
-        String token = resolveToken(request);
+        String token = jwtTokenResolveService.resolve(request);
 
         if (token != null) {
             Long userId = jwtTokenProvider.getUserIdFromToken(token).orElse(null);
@@ -36,27 +38,10 @@ public class JwtAuthFilter extends OncePerRequestFilter {
             if (userId != null) {
                 UsernamePasswordAuthenticationToken auth = new UsernamePasswordAuthenticationToken(userId, null, List.of());
                 SecurityContextHolder.getContext().setAuthentication(auth);
+                presenceService.touch(userId);
             }
         }
 
         filterChain.doFilter(request, response);
-    }
-
-    private String resolveToken(HttpServletRequest request) {
-        String header = request.getHeader("Authorization");
-        if (header != null && header.startsWith("Bearer ")) {
-            return header.substring(7);
-        }
-
-        Cookie[] cookies = request.getCookies();
-        if (cookies != null) {
-            for (Cookie cookie : cookies) {
-                if (TOKEN_COOKIE.equals(cookie.getName())) {
-                    return cookie.getValue();
-                }
-            }
-        }
-
-        return null;
     }
 }

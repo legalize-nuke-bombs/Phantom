@@ -50,6 +50,7 @@ public class JwtTokenProvider {
             );
         }
         catch (Exception e) {
+            log.info("access rejected: {}", e.getMessage());
             return Optional.empty();
         }
     }

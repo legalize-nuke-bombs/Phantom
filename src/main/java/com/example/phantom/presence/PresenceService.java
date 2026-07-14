@@ -5,6 +5,7 @@ import com.example.phantom.ratelimit.RateLimitService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.event.EventListener;
 import org.springframework.messaging.simp.stomp.StompHeaderAccessor;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.socket.messaging.SessionConnectedEvent;
@@ -25,10 +26,29 @@ public class PresenceService {
     private final PresenceRepository presenceRepository;
     private final RateLimitService rateLimitService;
     private final Map<Long, Set<String>> userSessions = new ConcurrentHashMap<>();
+    private final Map<Long, Long> pendingLastSeen = new ConcurrentHashMap<>();
 
     public PresenceService(PresenceRepository presenceRepository, RateLimitService rateLimitService) {
         this.presenceRepository = presenceRepository;
         this.rateLimitService = rateLimitService;
+    }
+
+    public void touch(Long userId) {
+        if (userId == null) {
+            return;
+        }
+        pendingLastSeen.put(userId, Instant.now().getEpochSecond());
+    }
+
+    @Scheduled(fixedDelay = 10 * 1000)
+    @Transactional
+    public void flushLastSeen() {
+        for (Long userId : List.copyOf(pendingLastSeen.keySet())) {
+            Long lastSeen = pendingLastSeen.remove(userId);
+            if (lastSeen != null) {
+                presenceRepository.updateLastSeen(userId, lastSeen);
+            }
+        }
     }
 
     @EventListener
