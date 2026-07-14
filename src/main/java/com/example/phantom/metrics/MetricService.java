@@ -20,7 +20,6 @@ import java.util.concurrent.ConcurrentHashMap;
 public class MetricService {
 
     private static final Long ANONYMOUS = 0L;
-    private static final int MAX_PAGE_SIZE = 1000;
 
     private final MetricRepository metricRepository;
     private final UserRepository userRepository;
@@ -69,15 +68,15 @@ public class MetricService {
 
     public List<UserStatRepresentation> users(Long callerId, int page, int size) {
         requireModerator(callerId);
-        return metricRepository.groupByUser(PageRequest.of(Math.max(page, 0), capSize(size))).stream()
-                .map(UserStatRepresentation::new)
+        return metricRepository.groupByUser(PageRequest.of(page, size)).stream()
+                .map(this::toUserStat)
                 .toList();
     }
 
     public List<MethodStatRepresentation> endpointDetail(Long callerId, String endpoint) {
         requireModerator(callerId);
         return metricRepository.groupByMethodForEndpoint(endpoint).stream()
-                .map(MethodStatRepresentation::new)
+                .map(this::toMethodStat)
                 .toList();
     }
 
@@ -92,12 +91,30 @@ public class MetricService {
         Object[] overall = overallRows.get(0);
         long totalCount = ((Number) overall[0]).longValue();
         long totalDuration = ((Number) overall[1]).longValue();
-        return new MetricsOverviewRepresentation(totalCount, totalDuration,
-                endpointRows.stream().map(EndpointStatRepresentation::new).toList());
+        return new MetricsOverviewRepresentation(totalCount, totalDuration, avg(totalCount, totalDuration),
+                endpointRows.stream().map(this::toEndpointStat).toList());
     }
 
-    private int capSize(int size) {
-        return Math.min(Math.max(size, 1), MAX_PAGE_SIZE);
+    private EndpointStatRepresentation toEndpointStat(Object[] row) {
+        long count = ((Number) row[2]).longValue();
+        long durationSum = ((Number) row[3]).longValue();
+        return new EndpointStatRepresentation((String) row[0], (String) row[1], count, durationSum, avg(count, durationSum));
+    }
+
+    private UserStatRepresentation toUserStat(Object[] row) {
+        long count = ((Number) row[1]).longValue();
+        long durationSum = ((Number) row[2]).longValue();
+        return new UserStatRepresentation((Long) row[0], count, durationSum, avg(count, durationSum));
+    }
+
+    private MethodStatRepresentation toMethodStat(Object[] row) {
+        long count = ((Number) row[1]).longValue();
+        long durationSum = ((Number) row[2]).longValue();
+        return new MethodStatRepresentation((String) row[0], count, durationSum, avg(count, durationSum));
+    }
+
+    private static long avg(long count, long durationSum) {
+        return count > 0 ? durationSum / count : 0;
     }
 
     private void requireModerator(Long userId) {

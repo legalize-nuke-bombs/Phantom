@@ -1,5 +1,7 @@
 package com.example.phantom.metrics;
 
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -29,8 +31,8 @@ public class MetricController {
 
     @GetMapping("/users")
     public List<UserStatRepresentation> users(@AuthenticationPrincipal Long userId,
-                                              @RequestParam(defaultValue = "0") int page,
-                                              @RequestParam(defaultValue = "100") int size) {
+                                              @RequestParam(defaultValue = "0") @Min(0) int page,
+                                              @RequestParam(defaultValue = "100") @Min(1) @Max(1000) int size) {
         return metricService.users(userId, page, size);
     }
 
