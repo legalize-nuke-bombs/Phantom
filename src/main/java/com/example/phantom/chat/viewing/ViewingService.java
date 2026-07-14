@@ -71,7 +71,7 @@ public class ViewingService {
         viewing = viewingRepository.save(viewing);
 
         notificationPublishService.createTopicNotification(topic, NotificationType.VIEWING, new ViewingRepresentation(viewing, previousReaction, created));
-        log.info("user {} reacted to message {}", userId, request.getMessageId());
+        log.info("user {} reacted to message", userId);
     }
 
     @Transactional
@@ -89,7 +89,7 @@ public class ViewingService {
         viewing = viewingRepository.save(viewing);
 
         notificationPublishService.createTopicNotification(topic, NotificationType.VIEWING, new ViewingRepresentation(viewing, previousReaction, false));
-        log.info("user {} removed reaction from message {}", userId, request.getMessageId());
+        log.info("user {} removed reaction", userId);
     }
 
     @EventListener
