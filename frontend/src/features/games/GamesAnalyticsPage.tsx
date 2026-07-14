@@ -34,7 +34,6 @@ import { useMyCapabilities } from '@/shared/lib/roles';
 import Card from '@/shared/ui/Card';
 import PageBack from '@/shared/ui/PageBack';
 import Spinner from '@/shared/ui/Spinner';
-import ApiMetricsPanel from './ApiMetricsPanel';
 
 const STALE = 5 * 60 * 1000; // cache window — don't refetch the aggregates on every tab flip
 
@@ -168,8 +167,8 @@ function Header() {
         <BarChart3 size={22} strokeWidth={2} />
       </span>
       <div>
-        <h1 className="text-xl font-semibold tracking-tight text-fg sm:text-2xl">Аналитика</h1>
-        <p className="text-sm text-muted">Игры и нагрузка на API</p>
+        <h1 className="text-xl font-semibold tracking-tight text-fg sm:text-2xl">Аналитика игр</h1>
+        <p className="text-sm text-muted">Ставки, прибыль и RTP по играм</p>
       </div>
     </div>
   );
@@ -193,36 +192,6 @@ function PeriodTabs({ value, onChange }: { value: string; onChange: (key: string
             )}
           >
             {p.label}
-          </button>
-        );
-      })}
-    </nav>
-  );
-}
-
-/* ── top-level view switch: games dashboard vs API load ─────────────────────────*/
-function ViewTabs({ value, onChange }: { value: 'games' | 'api'; onChange: (v: 'games' | 'api') => void }) {
-  const tabs: { key: 'games' | 'api'; label: string }[] = [
-    { key: 'games', label: 'Игры' },
-    { key: 'api', label: 'API' },
-  ];
-  return (
-    <nav className="flex gap-1 rounded-xl border border-edge bg-panel p-1">
-      {tabs.map((t) => {
-        const active = t.key === value;
-        return (
-          <button
-            key={t.key}
-            type="button"
-            onClick={() => onChange(t.key)}
-            aria-pressed={active}
-            className={clsx(
-              'flex-1 rounded-lg px-3 py-2 text-center text-sm font-medium transition-colors',
-              'focus:outline-none focus-visible:ring-2 focus-visible:ring-ton',
-              active ? 'bg-panel-2 text-fg shadow-sm' : 'text-muted hover:text-fg',
-            )}
-          >
-            {t.label}
           </button>
         );
       })}
@@ -466,21 +435,17 @@ function StakeDonut({ rows, totalBets }: { rows: Row[]; totalBets: number }) {
 export default function GamesAnalyticsPage() {
   const { loading } = useAuth();
   const { isChatModerator } = useMyCapabilities();
-  const [view, setView] = useState<'games' | 'api'>('games');
   const [periodKey, setPeriodKey] = useState<string>(PERIODS[0].key);
   const period = PERIODS.find((p) => p.key === periodKey) ?? PERIODS[0];
 
   // Pin "now" to the mount (NOT to the period) so flipping tabs reuses cached query keys.
   const now = useMemo(() => Math.floor(Date.now() / 1000), []);
 
-  // Only fetch the games aggregates while the Games tab is open — the API tab has its own queries.
-  const gamesActive = isChatModerator && view === 'games';
-
   const headlineQs = period.headlineWindow == null ? '' : `?since=${now - period.headlineWindow}`;
   const headline = useQuery({
     queryKey: ['games', 'analytics', period.key, now],
     queryFn: () => api.get<AnalyticsResponse>(`/games/analytics${headlineQs}`),
-    enabled: gamesActive,
+    enabled: isChatModerator,
     staleTime: STALE,
   });
 
@@ -489,7 +454,7 @@ export default function GamesAnalyticsPage() {
     queries: rays.map((ray) => ({
       queryKey: ['games', 'analytics', 'ray', ray.since, ray.before],
       queryFn: () => api.get<AnalyticsResponse>(`/games/analytics?since=${ray.since}&before=${ray.before}`),
-      enabled: gamesActive,
+      enabled: isChatModerator,
       staleTime: STALE,
     })),
   });
@@ -522,17 +487,11 @@ export default function GamesAnalyticsPage() {
 
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-5 sm:gap-6">
-      <PageBack to="/games" label="К играм" />
+      <PageBack to="/analytics" label="К аналитике" />
       <Header />
-      <ViewTabs value={view} onChange={setView} />
+      <PeriodTabs value={periodKey} onChange={setPeriodKey} />
 
-      {view === 'api' ? (
-        <ApiMetricsPanel />
-      ) : (
-        <>
-          <PeriodTabs value={periodKey} onChange={setPeriodKey} />
-
-          {headline.isLoading ? (
+      {headline.isLoading ? (
         <div className="grid min-h-[30vh] place-items-center">
           <Spinner size={32} />
         </div>
@@ -552,8 +511,6 @@ export default function GamesAnalyticsPage() {
           <StakesLine points={points} loading={raysLoading} />
           <StakeDonut rows={rows} totalBets={totals.bets} />
         </div>
-      )}
-        </>
       )}
     </div>
   );

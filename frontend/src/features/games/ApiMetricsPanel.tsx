@@ -8,7 +8,8 @@
 // Durations are nanoseconds (System.nanoTime); everything is ordered by total duration so the
 // heaviest endpoints / users float to the top — the point of the view.
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import type { ReactNode } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Activity, Clock, Gauge, Hash, Trash2, X } from 'lucide-react';
 import clsx from 'clsx';
@@ -182,7 +183,7 @@ function UserDrill({ userId, onClose }: { userId: number; onClose: () => void })
     queryFn: () => api.get<Overview>(`/metrics/users/${userId}`),
     staleTime: STALE,
   });
-  const label = userId === 0 ? 'Аноним (без токена)' : `Пользователь #${userId}`;
+  const label = userId === 0 ? 'Гость' : `Пользователь #${userId}`;
   return (
     <Card className="p-0">
       <DrillHeader title={label} subtitle="Разбивка по эндпоинтам" onClose={onClose} />
@@ -280,7 +281,7 @@ function UsersSection({ onPick }: { onPick: (userId: number) => void }) {
                   className="cursor-pointer transition-colors hover:bg-panel-2"
                 >
                   <td className="px-4 py-3 font-sans text-fg">
-                    {r.userId === 0 ? <span className="text-muted">Аноним</span> : `#${r.userId}`}
+                    {r.userId === 0 ? <span className="text-muted">Гость</span> : `#${r.userId}`}
                   </td>
                   <td className="px-4 py-3 text-right text-fg">{fmtCount(r.count)}</td>
                   <td className="px-4 py-3 text-right text-muted">{fmtDuration(r.avgDuration)}</td>
@@ -309,6 +310,23 @@ function UsersSection({ onPick }: { onPick: (userId: number) => void }) {
           </Button>
         </div>
       )}
+    </div>
+  );
+}
+
+/* ── modal shell for drill-downs ─────────────────────────────────────────────── */
+function Modal({ onClose, children }: { onClose: () => void; children: ReactNode }) {
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      if (e.key === 'Escape') onClose();
+    }
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [onClose]);
+  return (
+    <div className="fixed inset-0 z-50 grid place-items-center p-4" role="dialog" aria-modal="true">
+      <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" aria-hidden onClick={onClose} />
+      <div className="relative z-10 max-h-[85vh] w-full max-w-lg overflow-y-auto">{children}</div>
     </div>
   );
 }
@@ -375,11 +393,18 @@ export default function ApiMetricsPanel() {
         )}
       </div>
 
-      {endpoint ? <EndpointDrill endpoint={endpoint} onClose={() => setEndpoint(null)} /> : null}
-
       <UsersSection onPick={setUserId} />
 
-      {userId != null ? <UserDrill userId={userId} onClose={() => setUserId(null)} /> : null}
+      {endpoint ? (
+        <Modal onClose={() => setEndpoint(null)}>
+          <EndpointDrill endpoint={endpoint} onClose={() => setEndpoint(null)} />
+        </Modal>
+      ) : null}
+      {userId != null ? (
+        <Modal onClose={() => setUserId(null)}>
+          <UserDrill userId={userId} onClose={() => setUserId(null)} />
+        </Modal>
+      ) : null}
 
       {isOwner ? (
         <div className="flex flex-col items-end gap-1.5">
