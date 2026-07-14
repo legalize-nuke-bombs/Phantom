@@ -39,7 +39,9 @@ const ReferralPage = lazy(() => import('@/features/referral/ReferralPage'));
 const OwnerPage = lazy(() => import('@/features/owner/OwnerPage'));
 const DiskPage = lazy(() => import('@/features/disk/DiskPage'));
 const ModerationPage = lazy(() => import('@/features/moderation/ModerationPage'));
+const AnalyticsHubPage = lazy(() => import('@/features/games/AnalyticsHubPage'));
 const GamesAnalyticsPage = lazy(() => import('@/features/games/GamesAnalyticsPage'));
+const ApiMetricsPage = lazy(() => import('@/features/games/ApiMetricsPage'));
 const BlacklistPage = lazy(() => import('@/features/profile/BlacklistPage'));
 
 function PageSuspense({ children }: { children: ReactNode }) {
@@ -320,7 +322,23 @@ export const router = createBrowserRouter([
         path: 'analytics',
         element: (
           <PageSuspense>
+            <AnalyticsHubPage />
+          </PageSuspense>
+        ),
+      },
+      {
+        path: 'analytics/games',
+        element: (
+          <PageSuspense>
             <GamesAnalyticsPage />
+          </PageSuspense>
+        ),
+      },
+      {
+        path: 'analytics/api',
+        element: (
+          <PageSuspense>
+            <ApiMetricsPage />
           </PageSuspense>
         ),
       },
