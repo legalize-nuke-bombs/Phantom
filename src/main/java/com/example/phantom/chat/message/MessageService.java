@@ -8,6 +8,7 @@ import com.example.phantom.chat.chat.ChatRepresentation;
 import com.example.phantom.chat.chat.ChatType;
 import com.example.phantom.chat.viewing.Viewing;
 import com.example.phantom.chat.viewing.ViewingRepository;
+import com.example.phantom.chat.viewing.ViewingRepresentation;
 import com.example.phantom.disk.File;
 import com.example.phantom.disk.FileRepository;
 import com.example.phantom.exception.ApiException;
@@ -61,6 +62,7 @@ public class MessageService {
         this.viewingRepository = viewingRepository;
     }
 
+    @Transactional
     public List<MessageRepresentation> get(Long userId, UUID chatId, Integer limit, Long before) {
         User user = getUser(userId);
         Chat chat = getChat(chatId, user);
@@ -84,6 +86,15 @@ public class MessageService {
             }
             for (Object[] row : viewingRepository.findReactionsOfUser(messageIds, user.getId())) {
                 myReactionByMessage.put((Long) row[0], (String) row[1]);
+            }
+        }
+
+        if (!messageIds.isEmpty() && !chat.getTopic().getAllowAuthorized()) {
+            List<Long> newlyViewed = viewingRepository.insertMissingViewings(messageIds, user.getId(), Instant.now().getEpochSecond());
+            if (!newlyViewed.isEmpty()) {
+                for (Viewing viewing : viewingRepository.findByUserIdAndMessageIdIn(user.getId(), newlyViewed)) {
+                    notificationPublishService.createTopicNotification(chat.getTopic(), NotificationType.VIEWING, new ViewingRepresentation(viewing, null, true));
+                }
             }
         }
 

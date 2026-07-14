@@ -1,8 +1,6 @@
 package com.example.phantom.chat.viewing;
 
 import com.example.phantom.chat.banlist.BanlistService;
-import com.example.phantom.chat.chat.Chat;
-import com.example.phantom.chat.chat.ChatRepository;
 import com.example.phantom.chat.message.Message;
 import com.example.phantom.chat.message.MessageRepository;
 import com.example.phantom.exception.ApiException;
@@ -23,16 +21,13 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
-import java.util.List;
 import java.util.Optional;
-import java.util.UUID;
 
 @Service
 @Slf4j
 public class ViewingService {
 
     private final UserRepository userRepository;
-    private final ChatRepository chatRepository;
     private final MessageRepository messageRepository;
     private final ViewingRepository viewingRepository;
     private final RateLimitService rateLimitService;
@@ -40,36 +35,14 @@ public class ViewingService {
     private final NotificationPublishService notificationPublishService;
     private final TopicAccessService topicAccessService;
 
-    public ViewingService(UserRepository userRepository, ChatRepository chatRepository, MessageRepository messageRepository, ViewingRepository viewingRepository, RateLimitService rateLimitService, BanlistService banlistService, NotificationPublishService notificationPublishService, TopicAccessService topicAccessService) {
+    public ViewingService(UserRepository userRepository, MessageRepository messageRepository, ViewingRepository viewingRepository, RateLimitService rateLimitService, BanlistService banlistService, NotificationPublishService notificationPublishService, TopicAccessService topicAccessService) {
         this.userRepository = userRepository;
-        this.chatRepository = chatRepository;
         this.messageRepository = messageRepository;
         this.viewingRepository = viewingRepository;
         this.rateLimitService = rateLimitService;
         this.banlistService = banlistService;
         this.notificationPublishService = notificationPublishService;
         this.topicAccessService = topicAccessService;
-    }
-
-    @Transactional
-    public void readChat(Long userId, ReadChatRequest request) {
-        UUID chatId = request.getChatId();
-
-        Chat chat = chatRepository.findById(chatId).orElseThrow(() -> new ApiException(ErrorCode.CHAT_NOT_FOUND));
-        if (!topicAccessService.canReadTopic(userId, chat.getTopic().getId())) {
-            throw new ApiException(ErrorCode.CHAT_NOT_FOUND);
-        }
-
-        if (chat.getTopic().getAllowAuthorized()) {
-            return;
-        }
-
-        List<Long> insertedMessageIds = viewingRepository.insertMissingViewings(chatId, userId, Instant.now().getEpochSecond());
-        for (Long messageId : insertedMessageIds) {
-            viewingRepository.findByMessageIdAndUserId(messageId, userId).ifPresent(viewing ->
-                    notificationPublishService.createTopicNotification(chat.getTopic(), NotificationType.VIEWING, new ViewingRepresentation(viewing, null, true)));
-        }
-        log.info("user {} read chat {}: {} new views", userId, chatId, insertedMessageIds.size());
     }
 
     @Transactional

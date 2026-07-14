@@ -6,10 +6,11 @@ import org.springframework.data.repository.query.Param;
 
 import java.util.List;
 import java.util.Optional;
-import java.util.UUID;
 
 public interface ViewingRepository extends JpaRepository<Viewing, Long> {
     Optional<Viewing> findByMessageIdAndUserId(Long messageId, Long userId);
+
+    List<Viewing> findByUserIdAndMessageIdIn(Long userId, List<Long> messageIds);
 
     @Query("SELECT v.message.id, COUNT(v) FROM Viewing v WHERE v.message.id IN ?1 GROUP BY v.message.id")
     List<Object[]> countViewsByMessageIds(List<Long> messageIds);
@@ -22,7 +23,7 @@ public interface ViewingRepository extends JpaRepository<Viewing, Long> {
 
     @Query(value = "INSERT INTO viewings (message_id, user_id, timestamp) " +
             "SELECT m.id, :userId, :timestamp FROM messages m " +
-            "WHERE m.chat_id = :chatId AND NOT EXISTS (SELECT 1 FROM viewings v WHERE v.message_id = m.id AND v.user_id = :userId) " +
+            "WHERE m.id IN (:messageIds) AND NOT EXISTS (SELECT 1 FROM viewings v WHERE v.message_id = m.id AND v.user_id = :userId) " +
             "ON CONFLICT (message_id, user_id) DO NOTHING RETURNING message_id", nativeQuery = true)
-    List<Long> insertMissingViewings(@Param("chatId") UUID chatId, @Param("userId") Long userId, @Param("timestamp") Long timestamp);
+    List<Long> insertMissingViewings(@Param("messageIds") List<Long> messageIds, @Param("userId") Long userId, @Param("timestamp") Long timestamp);
 }

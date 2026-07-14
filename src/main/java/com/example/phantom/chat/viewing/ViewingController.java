@@ -20,11 +20,6 @@ public class ViewingController {
         this.viewingService = viewingService;
     }
 
-    @PostMapping("/read")
-    public void readChat(@AuthenticationPrincipal Long userId, @RequestBody @Valid ReadChatRequest request) {
-        viewingService.readChat(userId, request);
-    }
-
     @PostMapping("/reactions")
     public void postReaction(@AuthenticationPrincipal Long userId, @RequestBody @Valid PostReactionRequest request) {
         viewingService.postReaction(userId, request);
