@@ -12,7 +12,6 @@ import { errorMessage } from '@/shared/api/errors';
 import { useAmIBlocked, useIsBlocked } from '@/shared/chat/blacklist';
 import { otherMembers, useChatDetail } from '@/shared/chat/chats';
 import { GLOBAL_CHAT_ID, useChatMessages, useSendMessage } from '@/shared/chat/useChat';
-import { useReadChat } from '@/shared/chat/useReactions';
 import { usePresence } from '@/shared/presence/usePresence';
 import { markBucketRead, useUnreadCount } from '@/shared/realtime/badges';
 import { useConsumesNotifications } from '@/shared/realtime/activeViews';
@@ -152,19 +151,9 @@ export default function ChatRoom({ chatId }: { chatId: string }) {
 
   // While this chat is open it IS being read: a LIVE notification for THIS chat is marked read
   // on arrival by the RealtimeProvider (it consults this registry), so it never badges or
-  // flickers here. The effect above drains whatever accumulated before we opened it.
+  // flickers here. The effect above drains whatever accumulated before we opened it. Loaded
+  // history is marked read by the backend on the GET itself, so there's no separate read call.
   useConsumesNotifications((env) => bucketFor(env) === chatBucket);
-
-  // Opening a chat = reading everything in it: mark the whole chat read on open and whenever a
-  // new message lands (keyed off newestId, so an invalidate-driven refetch of the same messages
-  // doesn't retrigger it — no loop). Skips the public/favorites chats (the backend skips them
-  // too). One call, no id bookkeeping.
-  const readChat = useReadChat(chatId);
-  useEffect(() => {
-    if (chatId === GLOBAL_CHAT_ID || chat?.type === 'FAVORITES') return;
-    readChat.mutate();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [newestId, chatId, chat?.type]);
 
   if (query.isLoading) {
     return (
