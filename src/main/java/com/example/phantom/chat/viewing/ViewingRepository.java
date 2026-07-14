@@ -1,7 +1,6 @@
 package com.example.phantom.chat.viewing;
 
 import org.springframework.data.jpa.repository.JpaRepository;
-import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -21,13 +20,7 @@ public interface ViewingRepository extends JpaRepository<Viewing, Long> {
     @Query("SELECT v.message.id, v.reaction FROM Viewing v WHERE v.message.id IN ?1 AND v.user.id = ?2 AND v.reaction IS NOT NULL")
     List<Object[]> findReactionsOfUser(List<Long> messageIds, Long userId);
 
-    @Modifying
-    @Query(value = """
-            INSERT INTO viewings (message_id, user_id, timestamp)
-            SELECT m.id, :userId, :timestamp FROM messages m
-            WHERE m.chat_id = :chatId
-              AND NOT EXISTS (SELECT 1 FROM viewings v WHERE v.message_id = m.id AND v.user_id = :userId)
-            ON CONFLICT (message_id, user_id) DO NOTHING
-            """, nativeQuery = true)
-    int insertMissingViewings(@Param("chatId") UUID chatId, @Param("userId") Long userId, @Param("timestamp") Long timestamp);
+    @Query("SELECT m.id FROM Message m WHERE m.chat.id = :chatId AND NOT EXISTS " +
+            "(SELECT 1 FROM Viewing v WHERE v.message = m AND v.user.id = :userId) ORDER BY m.id")
+    List<Long> findUnviewedMessageIds(@Param("chatId") UUID chatId, @Param("userId") Long userId);
 }
